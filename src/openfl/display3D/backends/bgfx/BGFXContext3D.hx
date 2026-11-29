@@ -210,10 +210,23 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 				0x13b5 => "ARM (R)."
 			];
 			var caps = bgfx.getCaps();
-			var vendor = vendors[caps.vendorId];
-			var renderer = caps.rendererType;
+			var renderer = bgfx.getRendererName(caps.rendererType);
 
-			__driverInfo = "BGFX Renderer Vendor=" + vendor + " Backend Renderer=" + renderer;
+			// Some browsers (Firefox) hide the WebGPU adapter details, which leaves the device name empty and the vendor ID at 0
+			var device = bgfx.getDeviceName();
+			var hasDevice = (device != null && device != "");
+			var hasVendor = (caps.vendorId != 0);
+
+			var vendor = "hidden by browser";
+
+			if (hasVendor)
+			{
+				vendor = vendors.exists(caps.vendorId) ? vendors[caps.vendorId] : "0x" + StringTools.hex(caps.vendorId, 4);
+			}
+
+			if (!hasDevice) device = "hidden by browser";
+
+			__driverInfo = "BGFX Renderer Vendor=" + vendor + " Device=" + device + " Backend Renderer=" + renderer;
 		}
 
 		__maxViews = bgfx.getCaps().limits.maxViews;
