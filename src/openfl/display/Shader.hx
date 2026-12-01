@@ -316,6 +316,9 @@ class Shader
 	@:noCompletion private var __texture:ShaderInput<BitmapData>;
 	@:noCompletion private var __textureSize:ShaderParameter<Float>;
 	@:noCompletion private var __fieldList:Array<String> = null;
+	@:noCompletion private var __processOnly:Bool = false;
+	@:noCompletion private var __processedFragmentSource:String = '';
+	@:noCompletion private var __processedVertexSource:String = '';
 
 	/**
 		Creates a new Shader instance.
@@ -751,7 +754,7 @@ class Shader
 
 	@:noCompletion private function __initGL():Void
 	{
-		if (__glSourceDirty || __paramBool == null)
+		if ((__glSourceDirty || __paramBool == null) && !__processOnly)
 		{
 			__glSourceDirty = false;
 			program = null;
@@ -786,36 +789,41 @@ class Shader
 				fragment += __buildSourcePrefix(true);
 			}
 
-			vertex += glVertexSource;
+			__processedVertexSource = vertex += glVertexSource;
 			// do NOT mess with the frag data if the shader has it's own!
-			fragment += (~/gl_FragData\s*\[\s*[0-9]/.match(glFragmentSource) ? glFragmentSource : __applyFragData(glFragmentSource));
+			__processedFragmentSource = fragment += (~/gl_FragData\s*\[\s*[0-9]/.match(glFragmentSource) ? glFragmentSource : __applyFragData(glFragmentSource));
 
 			var id = vertex + fragment;
 
-			if (__context.__programs.exists(id))
+			if (__context.__programs.exists(id) && !__processOnly)
 			{
 				program = __context.__programs.get(id);
 			}
 			else
 			{
-				program = __context.createProgram(GLSL);
-
-				if (Lib.current.stage.__uncaughtErrorEvents.__enabled)
+				if (!__processOnly)
 				{
-					try
-					{
-						program.uploadSources(vertex, fragment);
-					}
-					catch (e:Dynamic)
-					{
-						Lib.current.stage.__handleError(e);
-					}
-				}
-				else
-					program.uploadSources(vertex, fragment);
+					program = __context.createProgram(GLSL);
 
-				__context.__programs.set(id, program);
+					if (Lib.current.stage.__uncaughtErrorEvents.__enabled)
+					{
+						try
+						{
+							program.uploadSources(vertex, fragment);
+						}
+						catch (e:Dynamic)
+						{
+							Lib.current.stage.__handleError(e);
+						}
+					}
+					else
+						program.uploadSources(vertex, fragment);
+
+					__context.__programs.set(id, program);
+				}
 			}
+
+			if (__processOnly) return;
 
 			if (program != null)
 			{
@@ -1207,7 +1215,8 @@ class Shader
 				if (input.__bgfxSamplerID >= 0)
 				{
 					if (inputData != null) input.__updateGL(__context, input.__bgfxSamplerID, inputData, inputFilter, inputMipFilter, inputWrap);
-					else __context.setTextureAt(input.__bgfxSamplerID, null);
+					else
+						__context.setTextureAt(input.__bgfxSamplerID, null);
 				}
 
 				continue;

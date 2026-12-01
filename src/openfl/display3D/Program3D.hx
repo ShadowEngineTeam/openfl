@@ -13,6 +13,7 @@ import lime.graphics.opengl.GLUniformLocation;
 import lime.utils.BytePointer;
 import lime.utils.Float32Array;
 import lime.utils.Log;
+import lime.utils.UInt8Array;
 import openfl.Vector;
 import openfl.display3D._internal.ShaderCache;
 import openfl.display3D._internal.ShaderCConverter;
@@ -912,34 +913,18 @@ import openfl.utils.ByteArray;
 		var bgfx = __context.bgfx;
 		var source = isVertex ? __vertexSource : __fragmentSource;
 
-		var key = ShaderCache.getKey(bgfx, __vertexSource, __fragmentSource, isVertex);
-		var samplers = ShaderCache.loadSamplers(key);
-		var shaderMem = samplers != null ? ShaderCache.load(bgfx, key) : null;
+		var shaderData = ShaderCache.compileShader(bgfx, __scc, __vertexSource, __fragmentSource, isVertex, varyingDef);
 
-		if (shaderMem != null)
+		if (shaderData == null)
 		{
-			for (name in samplers.keys())
-				__scc.samplersIDs.set(name, samplers.get(name));
-		}
-		else
-		{
-			var converted = __scc.convertShaderSource(source, isVertex);
-			shaderMem = bgfx.compileShaderString(isVertex ? VERTEX : FRAGMENT, converted, varyingDef);
-
-			if (shaderMem == null)
-			{
-				var message = 'Error compiling ${isVertex ? "vertex" : "fragment"} shader';
-				message += "\n" + bgfx.getLastShaderMessage();
-				message += "\n\nSource:\n" + source;
-				message += "\n\nConverted:\n" + [for (i => line in converted.split("\n")) '${i + 1}: $line'].join("\n");
-				Log.error(message);
-				return null;
-			}
-
-			ShaderCache.save(key, shaderMem, __scc.samplersIDs);
+			var message = 'Error compiling ${isVertex ? "vertex" : "fragment"} shader';
+			message += "\n" + bgfx.getLastShaderMessage();
+			message += "\n" + (isVertex ? __vertexSource : __fragmentSource);
+			Log.error(message);
+			return null;
 		}
 
-		return bgfx.createShader(shaderMem);
+		return bgfx.createShader(bgfx.copy(UInt8Array.fromBytes(shaderData), shaderData.length));
 	}
 
 	@:noCompletion private function __uploadFromGLSL(vertexShaderSource:String, fragmentShaderSource:String):Void

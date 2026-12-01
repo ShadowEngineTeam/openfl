@@ -31,72 +31,76 @@ class ShaderCConverter
 	static final VECTOR_SIZES:Map<String, Int> = ["vec2" => 2, "vec3" => 3, "vec4" => 4];
 	static final UVECTOR_SIZES:Map<String, Int> = ["uvec2" => 2, "uvec3" => 3, "uvec4" => 4];
 	static final MATRIX_SIZES:Map<String, Int> = ["mat2" => 2, "mat3" => 3, "mat4" => 4];
-	static final RESERVED_IDENTIFIERS:Array<String> = [
-		"point",
-		"line",
-		"lineadj",
-		"triangle",
-		"triangleadj",
-		"matrix",
-		"vector",
-		"string",
-		"pass",
-		"technique",
-		"compile",
-		"register",
-		"packoffset",
-		"snorm",
-		"unorm",
-		"cbuffer",
-		"tbuffer",
-		"sampler",
-		"dword",
-		"row_major",
-		"column_major",
-		"nointerpolation",
-		"noperspective",
-		"groupshared",
-		"globallycoherent",
-		"export",
-		"precise",
-		"linear",
-		"sample",
-		"half",
-		"double",
-		"input",
-		"output",
-		"filter",
-		"sizeof",
-		"cast",
-		"namespace",
-		"using",
-		"common",
-		"partition",
-		"active",
-		"superp",
-		"fixed",
-		"long",
-		"short",
-		"external",
-		"interface",
-		"public",
-		"class",
-		"union",
-		"enum",
-		"typedef",
-		"template",
-		"this",
-		"goto",
-		"asm",
-		"inline",
-		"noinline",
-		"volatile",
-		"static",
-		"extern",
-		"unsigned",
-		"packed",
-		"resource"
+	static final RESERVED_IDENTIFIERS:Map<String, Bool> = [
+		"point" => true,
+		"line" => true,
+		"lineadj" => true,
+		"triangle" => true,
+		"triangleadj" => true,
+		"matrix" => true,
+		"vector" => true,
+		"string" => true,
+		"pass" => true,
+		"technique" => true,
+		"compile" => true,
+		"register" => true,
+		"packoffset" => true,
+		"snorm" => true,
+		"unorm" => true,
+		"cbuffer" => true,
+		"tbuffer" => true,
+		"sampler" => true,
+		"dword" => true,
+		"row_major" => true,
+		"column_major" => true,
+		"nointerpolation" => true,
+		"noperspective" => true,
+		"groupshared" => true,
+		"globallycoherent" => true,
+		"export" => true,
+		"precise" => true,
+		"linear" => true,
+		"sample" => true,
+		"half" => true,
+		"double" => true,
+		"input" => true,
+		"output" => true,
+		"filter" => true,
+		"sizeof" => true,
+		"cast" => true,
+		"namespace" => true,
+		"using" => true,
+		"common" => true,
+		"partition" => true,
+		"active" => true,
+		"superp" => true,
+		"fixed" => true,
+		"long" => true,
+		"short" => true,
+		"external" => true,
+		"interface" => true,
+		"public" => true,
+		"class" => true,
+		"union" => true,
+		"enum" => true,
+		"typedef" => true,
+		"template" => true,
+		"this" => true,
+		"goto" => true,
+		"asm" => true,
+		"inline" => true,
+		"noinline" => true,
+		"volatile" => true,
+		"static" => true,
+		"extern" => true,
+		"unsigned" => true,
+		"packed" => true,
+		"resource" => true
 	];
+
+	final VOID_MAIN:EReg = ~/void\s+main\s*\(\s*void\s*\)/g;
+	final BLANK_LINES:EReg = ~/\n[ \t]*\n/g;
+	final MACRO_DEFINE:EReg = ~/^\s*#\s*define\s+([A-Za-z_][A-Za-z0-9_]*)/;
 
 	public var mappedUniforms:Map<String, String>;
 	public var samplersIDs:Map<String, Int>;
@@ -115,6 +119,8 @@ class ShaderCConverter
 	var usedConstMacro:Bool = false;
 	var usedGlobalMacro:Bool = false;
 	var uniformRemaps:Array<String> = [];
+	var tokenizedSource:Null<String> = null;
+	var tokenizedTokens:Array<Token> = [];
 
 	// Names the source also uses after a dot (`color.r`), and the uniforms that had to take
 	// another macro name because of it. See `remapUniform`.
@@ -136,6 +142,7 @@ class ShaderCConverter
 	{
 		collectDeclarations(vertexSource, true);
 		collectDeclarations(fragmentSource, false);
+		clearTokens();
 
 		var results:String = '';
 
@@ -204,6 +211,8 @@ class ShaderCConverter
 		final header:String = buildHeader(source);
 		source = collapseBlankLines(source);
 
+		clearTokens();
+
 		return header + source;
 	}
 
@@ -241,6 +250,7 @@ class ShaderCConverter
 		fragmentVaryings = [];
 		constructorHelpers.clear();
 		uniformRemaps = [];
+		clearTokens();
 	}
 
 	function collectDeclarations(source:String, isVertex:Bool):Void
@@ -395,7 +405,7 @@ class ShaderCConverter
 					continue;
 			}
 
-			if (!RESERVED_IDENTIFIERS.contains(token.data) || interfaceNames.contains(token.data)) continue;
+			if (!RESERVED_IDENTIFIERS.exists(token.data) || interfaceNames.contains(token.data)) continue;
 
 			edits.push({start: tokenStart(token), end: tokenEnd(token), text: '${token.data}_r'});
 		}
@@ -1215,15 +1225,15 @@ class ShaderCConverter
 	function normalize(source:String):String
 	{
 		source = source.split("\r\n").join("\n");
-		source = ~/void\s+main\s*\(\s*void\s*\)/g.replace(source, "void main()");
+		source = VOID_MAIN.replace(source, "void main()");
 
 		return source;
 	}
 
 	function collapseBlankLines(source:String):String
 	{
-		while (~/\n[ \t]*\n/.match(source))
-			source = ~/\n[ \t]*\n/g.replace(source, "\n");
+		while (BLANK_LINES.match(source))
+			source = BLANK_LINES.replace(source, "\n");
 
 		return source;
 	}
@@ -1248,9 +1258,7 @@ class ShaderCConverter
 
 	function definedMacroName(directive:String):Null<String>
 	{
-		final define:EReg = ~/^\s*#\s*define\s+([A-Za-z_][A-Za-z0-9_]*)/;
-
-		return define.match(directive) ? define.matched(1) : null;
+		return MACRO_DEFINE.match(directive) ? MACRO_DEFINE.matched(1) : null;
 	}
 
 	function fixConstInitializers(source:String):String
@@ -1429,24 +1437,25 @@ class ShaderCConverter
 
 	function tokenize(source:String):Array<Token>
 	{
-		final tokens:Array<Token> = [];
-
-		for (token in GLSLTokenizer.tokenize(source))
+		// re-use the token if it is unchanged
+		if (tokenizedSource != source)
 		{
-			switch (token.type)
-			{
-				case WHITESPACE, LINE_COMMENT, BLOCK_COMMENT:
-				default:
-					tokens.push(token);
-			}
+			tokenizedTokens = GLSLTokenizer.tokenize(source, null, null, true);
+			tokenizedSource = source;
 		}
 
-		return tokens;
+		return tokenizedTokens;
+	}
+
+	function clearTokens():Void
+	{
+		tokenizedSource = null;
+		tokenizedTokens = [];
 	}
 
 	inline function tokenStart(token:Token):Int
 	{
-		return token.position == null ? 0 : (token.position : Int);
+		return token.position;
 	}
 
 	inline function tokenEnd(token:Token):Int
@@ -1548,11 +1557,12 @@ enum DeclarationRole
 	Varying;
 }
 
-typedef Declaration =
+@:structInit
+final class Declaration
 {
-	var qualifier:TokenType;
-	var type:String;
-	var names:Array<String>;
-	var start:Int;
-	var end:Int;
+	public var qualifier:TokenType;
+	public var type:String;
+	public var names:Array<String>;
+	public var start:Int;
+	public var end:Int;
 }

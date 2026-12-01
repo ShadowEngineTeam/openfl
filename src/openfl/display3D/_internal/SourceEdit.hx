@@ -1,8 +1,9 @@
 package openfl.display3D._internal;
 
-typedef SourceEdit =
+@:structInit
+final class SourceEdit
 {
-	var start:Int;
-	var end:Int;
-	var text:String;
+	public var start:Int;
+	public var end:Int;
+	public var text:String;
 }
