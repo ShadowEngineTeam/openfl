@@ -520,7 +520,14 @@ class TextureBase extends EventDispatcher
 
 			if (image.buffer.bitsPerPixel == 1) format = BGFXTextureFormat.R8;
 			else
-				format = image.buffer.format == RGBA32 ? BGFXTextureFormat.RGBA8 : __format;
+			{
+				if (image.buffer.format != RGBA32 && (image.buffer.format != BGRA32 || __supportsBGRA != true))
+				{
+					image.format = RGBA32;
+				}
+
+				format = image.buffer.format == RGBA32 ? BGFXTextureFormat.RGBA8 : BGFXTextureFormat.BGRA8;
+			}
 
 			var flags:Int64 = Int64.make(0, 0);
 			if (__optimizeForRenderToTexture)
