@@ -3,8 +3,6 @@ package openfl.display3D._internal;
 import haxe.crypto.Md5;
 import haxe.io.Bytes;
 import lime.graphics.BGFXRenderContext;
-import lime.graphics.bgfx.BGFXMemoryRef;
-import lime.system.CFFIPointer;
 import lime.system.System;
 import lime.utils.Log;
 #if sys
@@ -66,8 +64,7 @@ class ShaderCache
 		}
 
 		var converted = converter.convertShaderSource(isVertex ? vertexSource : fragmentSource, isVertex);
-		var memory = bgfx.compileShaderString(isVertex ? VERTEX : FRAGMENT, converted, varyingDef);
-		data = memory != null ? __readMemory(memory) : null;
+		data = bgfx.compileShaderString(isVertex ? VERTEX : FRAGMENT, converted, varyingDef);
 
 		if (data != null) save(key, data, converter.samplersIDs);
 
@@ -222,28 +219,6 @@ class ShaderCache
 		{
 			Log.warn('Could not write shader cache to $path: $e');
 		}
-		#end
-	}
-
-	@:noCompletion private static function __readMemory(memory:BGFXMemoryRef):Null<Bytes>
-	{
-		#if cpp
-		var address:Float = (memory : CFFIPointer).get();
-		if (address == 0) return null;
-
-		var size:Int = untyped __cpp__("(int)(*(unsigned int *)((char *)(size_t){0} + sizeof(void *)))", address);
-		if (size <= 0) return null;
-
-		var bytes = Bytes.alloc(size);
-
-		for (i in 0...size)
-		{
-			bytes.set(i, untyped __cpp__("(int)((*(unsigned char **)(size_t){0})[{1}])", address, i));
-		}
-
-		return bytes;
-		#else
-		return null;
 		#end
 	}
 
