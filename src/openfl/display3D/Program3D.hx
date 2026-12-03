@@ -911,7 +911,6 @@ import openfl.utils.ByteArray;
 	@:noCompletion private function __compileBGFXShader(isVertex:Bool, varyingDef:String):Null<BGFXShader>
 	{
 		var bgfx = __context.bgfx;
-		var source = isVertex ? __vertexSource : __fragmentSource;
 
 		var shaderData = ShaderCache.compileShader(bgfx, __scc, __vertexSource, __fragmentSource, isVertex, varyingDef);
 
