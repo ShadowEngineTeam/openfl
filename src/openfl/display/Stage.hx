@@ -802,6 +802,7 @@ class Stage extends DisplayObjectContainer implements IModule
 	#end
 
 	@:noCompletion private var __cacheFocus:InteractiveObject;
+	@:noCompletion private var __cacheRedrawFrames:Int = 0;
 	@:noCompletion private var __clearBeforeRender:Bool;
 	@:noCompletion private var __color:Int;
 	@:noCompletion private var __colorSplit:Array<Float>;
@@ -2135,6 +2136,12 @@ class Stage extends DisplayObjectContainer implements IModule
 
 		__deltaTime = 0.0;
 
+		// A new surface can leave cached bitmaps drawn around the swap blank, so they are drawn again
+		if (__cacheRedrawFrames > 0 && --__cacheRedrawFrames == 0)
+		{
+			__redrawCacheBitmaps(this);
+		}
+
 		var cancelled = __render(context);
 		if (cancelled)
 		{
@@ -2142,6 +2149,23 @@ class Stage extends DisplayObjectContainer implements IModule
 		}
 
 		__rendering = false;
+	}
+
+	@:noCompletion private function __redrawCacheBitmaps(displayObject:DisplayObject):Void
+	{
+		if (displayObject.__cacheBitmap != null)
+		{
+			displayObject.__cacheBitmap = null;
+			displayObject.__setRenderDirty();
+		}
+
+		if (displayObject.__children != null)
+		{
+			for (child in displayObject.__children)
+			{
+				__redrawCacheBitmaps(child);
+			}
+		}
 	}
 
 	@:noCompletion private function __onLimeRenderContextLost():Void
@@ -2250,6 +2274,8 @@ class Stage extends DisplayObjectContainer implements IModule
 	@:noCompletion private function __onLimeWindowActivate(window:Window):Void
 	{
 		if (this.window == null || this.window != window) return;
+
+		__cacheRedrawFrames = 2;
 
 		// __broadcastEvent (new Event (Event.ACTIVATE));
 	}
@@ -2385,6 +2411,8 @@ class Stage extends DisplayObjectContainer implements IModule
 	@:noCompletion private function __onLimeWindowFullscreen(window:Window):Void
 	{
 		if (this.window == null || this.window != window) return;
+
+		__cacheRedrawFrames = 2;
 
 		__resize();
 
