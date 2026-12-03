@@ -213,8 +213,10 @@ class ShaderCache
 
 		try
 		{
-			File.saveBytes(path, bytes);
-			File.saveContent(samplersPath, [for (name in samplers.keys()) '$name ${samplers.get(name)}'].join("\n"));
+			// Written beside and moved into place, as a shader can be compiled on another thread while it is read here.
+			// The binary goes last, since a shader only counts as cached once both files are there
+			__saveAtomic(samplersPath, Bytes.ofString([for (name in samplers.keys()) '$name ${samplers.get(name)}'].join("\n")));
+			__saveAtomic(path, bytes);
 		}
 		catch (e:Dynamic)
 		{
@@ -222,6 +224,33 @@ class ShaderCache
 		}
 		#end
 	}
+
+	#if sys
+	@:noCompletion private static function __saveAtomic(path:String, bytes:Bytes):Void
+	{
+		var temporary = path + "." + StringTools.hex(Std.random(0x7FFFFFFF)) + ".tmp";
+		File.saveBytes(temporary, bytes);
+
+		try
+		{
+			FileSystem.rename(temporary, path);
+		}
+		catch (e:Dynamic)
+		{
+			// Windows does not move a file over another, and another thread may have just written the same one
+			try
+			{
+				if (FileSystem.exists(path)) FileSystem.deleteFile(path);
+				FileSystem.rename(temporary, path);
+			}
+			catch (e:Dynamic)
+			{
+				try FileSystem.deleteFile(temporary) catch (e:Dynamic) {}
+				if (!FileSystem.exists(path)) throw e;
+			}
+		}
+	}
+	#end
 
 	@:noCompletion private static function __getPath(key:String, extension:String = "bin"):Null<String>
 	{
