@@ -521,8 +521,10 @@ class TextureBase extends EventDispatcher
 			if (image.buffer.bitsPerPixel == 1) format = BGFXTextureFormat.R8;
 			else
 			{
+				// Converts a copy, Cairo keeps drawing into the image's own buffer in BGRA
 				if (image.buffer.format != RGBA32 && (image.buffer.format != BGRA32 || __supportsBGRA != true))
 				{
+					image = image.clone();
 					image.format = RGBA32;
 				}
 
