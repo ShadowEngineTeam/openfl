@@ -15,7 +15,6 @@ import openfl.display._internal.ShaderBuffer;
 import openfl.display3D.Context3D;
 import openfl.display3D.Context3DBlendTarget;
 import openfl.display3D.Context3DClearMask;
-import openfl.display3D.OpenFLRenderContext;
 import openfl.display3D.Program3D;
 import openfl.geom.ColorTransform;
 import openfl.geom.Matrix;
@@ -25,7 +24,6 @@ import openfl.utils.ObjectPool;
 /**
 	The main hardware renderer.
 **/
-@:access(lime.graphics.GLRenderContext)
 @:access(openfl.display._internal.ShaderBuffer)
 @:access(openfl.display3D.Context3D)
 @:access(openfl.display3D._internal.Context3DState)
@@ -34,7 +32,6 @@ import openfl.utils.ObjectPool;
 @:access(openfl.display.DisplayObject)
 @:access(openfl.display.Graphics)
 @:access(openfl.display.BGFXRenderer)
-@:access(openfl.display.OpenGLRenderer)
 @:access(openfl.display.IContext3DRenderer)
 @:access(openfl.display.IBitmapDrawable)
 @:access(openfl.display.Shader)
@@ -51,7 +48,6 @@ import openfl.utils.ObjectPool;
 class Context3DRenderer extends DisplayObjectRenderer
 {
 	@:noCompletion private static var __blendMinMaxSupported:Null<Bool>;
-	@:noCompletion private static var __standardDerivativesSupported:Null<Bool>;
 	@:noCompletion private static var __sRGBWriteControlSupported:Null<Bool>;
 
 	@:noCompletion private static var __alphaValue:Array<Float> = [1];
@@ -78,9 +74,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 	@:noCompletion private static var __staticDefaultGraphicsShader:GraphicsShader;
 	@:noCompletion private static var __staticMaskShader:Context3DMaskShader;
 
-	@SuppressWarnings("checkstyle:Dynamic")
-	public var gl:#if lime openfl.display3D.OpenFLRenderContext #else Dynamic #end;
-
 	@:noCompletion private var __backend:IContext3DRenderer;
 	@:noCompletion private var __context3D:Context3D;
 	@:noCompletion private var __clipRects:Array<Rectangle>;
@@ -89,7 +82,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 	@:noCompletion private var __currentRenderTarget:BitmapData;
 	@:noCompletion private var __currentShader:Shader;
 	@:noCompletion private var __currentShaderBuffer:ShaderBuffer;
-	@:noCompletion private var __shaderOverride:Shader;
 	@:noCompletion private var __defaultDisplayShader:DisplayObjectShader;
 	@:noCompletion private var __defaultGraphicsShader:GraphicsShader;
 	@:noCompletion private var __defaultRenderTarget:BitmapData;
@@ -97,7 +89,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 	@:noCompletion private var __displayHeight:Int;
 	@:noCompletion private var __displayWidth:Int;
 	@:noCompletion private var __flipped:Bool;
-	@SuppressWarnings("checkstyle:Dynamic") @:noCompletion private var __gl:#if lime openfl.display3D.OpenFLRenderContext #else Dynamic #end;
 	@:noCompletion private var __height:Int;
 	@:noCompletion private var __maskShader:Context3DMaskShader;
 	@:noCompletion private var __matrix:Matrix4;
@@ -123,15 +114,7 @@ class Context3DRenderer extends DisplayObjectRenderer
 		__context3D = context;
 		__context = context.__context;
 
-		switch (context.__stage.window.context.type)
-		{
-			case BGFX:
-				__backend = new BGFXRenderer(this);
-			case OPENGL, OPENGLES:
-				__backend = new OpenGLRenderer(this);
-			default:
-				throw "Context3DRenderer is not supported on the current context backend";
-		}
+		__backend = new BGFXRenderer(this);
 
 		this.__defaultRenderTarget = defaultRenderTarget;
 		this.__flipped = (__defaultRenderTarget == null);
@@ -306,37 +289,29 @@ class Context3DRenderer extends DisplayObjectRenderer
 
 	/**
 		Converts an OpenFL two-dimensional matrix to a compatible 3D matrix for use with
-		OpenGL rendering. Repeated calls to this method will return the same object with
+		hardware rendering. Repeated calls to this method will return the same object with
 		new values, so it will need to be cloned if the result must be cached
 	**/
 	public function getMatrix(transform:Matrix):Matrix4
 	{
-		if (gl != null)
-		{
-			__getMatrix(transform, NEVER);
-			return __matrix;
-		}
-		else
-		{
-			__matrix[0] = transform.a;
-			__matrix[1] = transform.b;
-			__matrix[2] = 0;
-			__matrix[3] = 0;
-			__matrix[4] = transform.c;
-			__matrix[5] = transform.d;
-			__matrix[6] = 0;
-			__matrix[7] = 0;
-			__matrix[8] = 0;
-			__matrix[9] = 0;
-			__matrix[10] = 1;
-			__matrix[11] = 0;
-			__matrix[12] = transform.tx;
-			__matrix[13] = transform.ty;
-			__matrix[14] = 0;
-			__matrix[15] = 1;
+		__matrix[0] = transform.a;
+		__matrix[1] = transform.b;
+		__matrix[2] = 0;
+		__matrix[3] = 0;
+		__matrix[4] = transform.c;
+		__matrix[5] = transform.d;
+		__matrix[6] = 0;
+		__matrix[7] = 0;
+		__matrix[8] = 0;
+		__matrix[9] = 0;
+		__matrix[10] = 1;
+		__matrix[11] = 0;
+		__matrix[12] = transform.tx;
+		__matrix[13] = transform.ty;
+		__matrix[14] = 0;
+		__matrix[15] = 1;
 
-			return __matrix;
-		}
+		return __matrix;
 	}
 
 	/**
@@ -375,19 +350,9 @@ class Context3DRenderer extends DisplayObjectRenderer
 	}
 
 	/**
-		Updates the current OpenGL viewport using the current OpenFL stage coordinates
+		Does nothing: the viewport follows the render target on bgfx
 	**/
-	public function setViewport():Void
-	{
-		if (__gl == null) return;
-
-		__gl.viewport(__offsetX, __offsetY, __displayWidth, __displayHeight);
-
-		if (__context3D != null)
-		{
-			__context3D.__contextState.__currentGLViewportWidth = -1;
-		}
-	}
+	public function setViewport():Void {}
 
 	/**
 		Setup the shader's blend modes
@@ -595,8 +560,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 
 	@:noCompletion private function __initDisplayShader(shader:Shader):Shader
 	{
-		if (shader == null && __shaderOverride != null) shader = __shaderOverride;
-
 		if (shader != null)
 		{
 			// TODO: Change of GL context?
@@ -614,22 +577,8 @@ class Context3DRenderer extends DisplayObjectRenderer
 		return __defaultDisplayShader;
 	}
 
-	@:noCompletion private function __pushShaderOverride(shader:Shader):Shader
-	{
-		var previous = __shaderOverride;
-		__shaderOverride = shader;
-		return previous;
-	}
-
-	@:noCompletion private function __popShaderOverride(previous:Shader):Void
-	{
-		__shaderOverride = previous;
-	}
-
 	@:noCompletion private function __initGraphicsShader(shader:Shader):Shader
 	{
-		if (shader == null && __shaderOverride != null) shader = __shaderOverride;
-
 		if (shader != null)
 		{
 			// TODO: Change of GL context?
@@ -1115,9 +1064,7 @@ class Context3DRenderer extends DisplayObjectRenderer
 		if (bitmap != null && bitmap.width == width && bitmap.height == height) return bitmap;
 		if (bitmap != null) bitmap.dispose();
 
-		final isBGFX = __context3D.isBGFX;
-
-		return BitmapData.fromTexture(__context3D.createRectangleTexture(width, height, RGBA, isBGFX), false);
+		return BitmapData.fromTexture(__context3D.createRectangleTexture(width, height, RGBA, true), false);
 	}
 
 	@:noCompletion private inline function __setBlendTransformMerge(scaleX:Float, scaleY:Float, offsetX:Float, offsetY:Float):Void
@@ -1177,8 +1124,8 @@ class Context3DRenderer extends DisplayObjectRenderer
 					return;
 				}
 
-				final currentTarget:Dynamic = __context3D.isBGFX ? __context3D.__state.renderToTexture : __context3D.__contextState.__currentGLFramebuffer;
-				final primaryTarget:Dynamic = __context3D.isBGFX ? null : __context3D.__state.__primaryGLFramebuffer;
+				final currentTarget:Dynamic = __context3D.__state.renderToTexture;
+				final primaryTarget:Dynamic = null;
 
 				// in this mode, the results are always written into the render target rather than the backbuffer
 				// so the backbuffer technically never changes. so there is no need to make a copy each time of it in this blend target.

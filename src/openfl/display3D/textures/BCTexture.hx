@@ -48,64 +48,13 @@ import openfl.display3D.Context3D;
 
 		__detectBCFormat(data);
 
-		if (__context.isBGFX)
-		{
-			var bgfx = __context.bgfx;
-			var bgfxFormat:Int = __getBGFXFormat();
-			// A format the device lacks is still usable when bgfx can decode it on upload
-			// (EMULATED): the texture then costs its uncompressed size, but it draws.
-			var required:Int = (__isSRGB ? bgfx.CAPS_FORMAT_TEXTURE_2D_SRGB : bgfx.CAPS_FORMAT_TEXTURE_2D) | bgfx.CAPS_FORMAT_TEXTURE_2D_EMULATED;
+		var bgfx = __context.bgfx;
+		var bgfxFormat:Int = __getBGFXFormat();
+		// A format the device lacks is still usable when bgfx can decode it on upload
+		// (EMULATED): the texture then costs its uncompressed size, but it draws.
+		var required:Int = (__isSRGB ? bgfx.CAPS_FORMAT_TEXTURE_2D_SRGB : bgfx.CAPS_FORMAT_TEXTURE_2D) | bgfx.CAPS_FORMAT_TEXTURE_2D_EMULATED;
 
-			if ((bgfx.getCaps().formats[bgfxFormat] & required) == 0)
-			{
-				__showWarning('BC compression for $__bcFormat is not available on this device.');
-				supported = false;
-				return;
-			}
-
-			__getImageDimensions(data);
-			__computeImageSize();
-
-			__validateImageSize(data);
-			if (!supported) return;
-
-			__format = bgfxFormat;
-			__internalFormat = bgfxFormat;
-			__optimizeForRenderToTexture = false;
-			__streamingLevels = 0;
-
-			__uploadBCTextureFromByteArray(data);
-			return;
-		}
-
-		var gl = __context.gl;
-
-		var dxt1Extension = __getExtension(gl, ["EXT_texture_compression_dxt1"]);
-		var dxt3Extension = __getExtension(gl, ["ANGLE_texture_compression_dxt3", "EXT_texture_compression_s3tc"]);
-		var dxt5Extension = __getExtension(gl, ["ANGLE_texture_compression_dxt5", "EXT_texture_compression_s3tc"]);
-		var s3tcSRGBExtension = __getExtension(gl, ["EXT_texture_compression_s3tc_srgb"]);
-		var rgtcExtensionEXT = __getExtension(gl, ["EXT_texture_compression_rgtc"]);
-		var rgtcExtensionARB = __getExtension(gl, ["ARB_texture_compression_rgtc"]);
-		var bptcExtensionEXT = __getExtension(gl, ["EXT_texture_compression_bptc"]);
-		var bptcExtensionARB = __getExtension(gl, ["ARB_texture_compression_bptc"]);
-
-		var extensionSupported = switch (__bcFormat)
-		{
-			case "BC1":
-				dxt1Extension != null && (!__isSRGB || s3tcSRGBExtension != null);
-			case "BC2":
-				dxt3Extension != null && (!__isSRGB || s3tcSRGBExtension != null);
-			case "BC3":
-				dxt5Extension != null && (!__isSRGB || s3tcSRGBExtension != null);
-			case "BC4", "BC5":
-				rgtcExtensionEXT != null || rgtcExtensionARB != null;
-			case "BC6H", "BC7":
-				bptcExtensionEXT != null || bptcExtensionARB != null;
-			default:
-				false;
-		}
-
-		if (!extensionSupported)
+		if ((bgfx.getCaps().formats[bgfxFormat] & required) == 0)
 		{
 			__showWarning('BC compression for $__bcFormat is not available on this device.');
 			supported = false;
@@ -118,49 +67,12 @@ import openfl.display3D.Context3D;
 		__validateImageSize(data);
 		if (!supported) return;
 
-		__format = switch (__bcFormat)
-		{
-			case "BC1":
-				__isSRGB ? 0x8C4D /* COMPRESSED_SRGB_ALPHA_S3TC_DXT1_EXT */ : 0x83F1 /* COMPRESSED_RGBA_S3TC_DXT1_EXT */;
-			case "BC2":
-				__isSRGB ? 0x8C4E /* COMPRESSED_SRGB_ALPHA_S3TC_DXT3_EXT */ : 0x83F2 /* COMPRESSED_RGBA_S3TC_DXT3_EXT/ANGLE */;
-			case "BC3":
-				__isSRGB ? 0x8C4F /* COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT */ : 0x83F3 /* COMPRESSED_RGBA_S3TC_DXT5_EXT/ANGLE */;
-			case "BC4":
-				__isSigned ?
-					(rgtcExtensionEXT != null ? rgtcExtensionEXT.COMPRESSED_SIGNED_RED_RGTC1_EXT : rgtcExtensionARB.COMPRESSED_SIGNED_RED_RGTC1_ARB) :
-					(rgtcExtensionEXT != null ? rgtcExtensionEXT.COMPRESSED_RED_RGTC1_EXT : rgtcExtensionARB.COMPRESSED_RED_RGTC1_ARB);
-			case "BC5":
-				__isSigned ?
-					(rgtcExtensionEXT != null ? rgtcExtensionEXT.COMPRESSED_SIGNED_RED_GREEN_RGTC2_EXT : rgtcExtensionARB.COMPRESSED_SIGNED_RED_GREEN_RGTC2_ARB) :
-					(rgtcExtensionEXT != null ? rgtcExtensionEXT.COMPRESSED_RED_GREEN_RGTC2_EXT : rgtcExtensionARB.COMPRESSED_RED_GREEN_RGTC2_ARB);
-			case "BC6H":
-				__isSigned ?
-					(bptcExtensionEXT != null ? bptcExtensionEXT.COMPRESSED_RGB_BPTC_SIGNED_FLOAT_EXT : bptcExtensionARB.COMPRESSED_RGB_BPTC_SIGNED_FLOAT_ARB) :
-					(bptcExtensionEXT != null ? bptcExtensionEXT.COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT_EXT : bptcExtensionARB.COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT_ARB);
-			case "BC7":
-				__isSRGB ?
-					(bptcExtensionEXT != null ? bptcExtensionEXT.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT : bptcExtensionARB.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_ARB) :
-					(bptcExtensionEXT != null ? bptcExtensionEXT.COMPRESSED_RGBA_BPTC_UNORM_EXT : bptcExtensionARB.COMPRESSED_RGBA_BPTC_UNORM_ARB);
-			default:
-				bptcExtensionEXT != null ? bptcExtensionEXT.COMPRESSED_RGBA_BPTC_UNORM_EXT : bptcExtensionARB.COMPRESSED_RGBA_BPTC_UNORM_ARB;
-		}
-
-		__internalFormat = __format;
+		__format = bgfxFormat;
+		__internalFormat = bgfxFormat;
 		__optimizeForRenderToTexture = false;
 		__streamingLevels = 0;
 
 		__uploadBCTextureFromByteArray(data);
-	}
-
-	@:noCompletion private static function __getExtension(gl:Dynamic, names:Array<String>):Dynamic
-	{
-		for (name in names)
-		{
-			var ext = gl.getExtension(name);
-			if (ext != null) return ext;
-		}
-		return null;
 	}
 
 	@:noCompletion private static function __showWarning(message:String):Void
@@ -195,31 +107,16 @@ import openfl.display3D.Context3D;
 		var dataOffset = __isDX10 ? DX10_HEADER_SIZE : DDS_HEADER_SIZE;
 		var textureBytes = new UInt8Array(bytes, dataOffset, imageSize);
 
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+
+		if (__textureID != null)
 		{
-			var bgfx = __context.bgfx;
-
-			if (__textureID != null)
-			{
-				bgfx.destroyTexture(__textureID);
-				__textureID = null;
-			}
-
-			__textureFlags = __isSRGB ? bgfx.TEXTURE_SRGB : Int64.make(0, 0);
-			__textureID = bgfx.createTexture2D(__width, __height, false, 1, __internalFormat, __textureFlags, bgfx.copy(textureBytes));
-			return;
+			bgfx.destroyTexture(__textureID);
+			__textureID = null;
 		}
 
-		var gl = __context.gl;
-
-		__textureTarget = gl.TEXTURE_2D;
-		__context.__bindGLTexture2D(__textureID);
-
-		gl.compressedTexImage2D(__textureTarget, 0, __internalFormat, __width, __height, 0, textureBytes);
-		gl.texParameteri(__textureTarget, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-		gl.texParameteri(__textureTarget, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-
-		__context.__bindGLTexture2D(null);
+		__textureFlags = __isSRGB ? bgfx.TEXTURE_SRGB : Int64.make(0, 0);
+		__textureID = bgfx.createTexture2D(__width, __height, false, 1, __internalFormat, __textureFlags, bgfx.copy(textureBytes));
 	}
 
 	// the block data is handed to `compressedTexImage2D` as a view straight into `bytes`, so the
@@ -428,37 +325,15 @@ import openfl.display3D.Context3D;
 
 		if (super.__setSamplerState(effectiveState))
 		{
-			if (__context.isBGFX)
+			var bgfx = __context.bgfx;
+			// bgfx has no per-texture anisotropic filtering
+			// it's defined globally by the reset flags
+			switch (state.filter)
 			{
-				var bgfx = __context.bgfx;
-				// bgfx has no per-texture anisotropic filtering
-				// it's defined globally by the reset flags
-				switch (state.filter)
-				{
-					case ANISOTROPIC2X, ANISOTROPIC4X, ANISOTROPIC8X, ANISOTROPIC16X:
-						__samplerStateFlags |= bgfx.SAMPLER_MAG_ANISOTROPIC;
-						__samplerStateFlags |= bgfx.SAMPLER_MIN_ANISOTROPIC;
-					default: // nothing
-				}
-			}
-			else if (__context.__maxTextureMaxAnisotropy != 0)
-			{
-				var gl = __context.gl;
-				var aniso:Float = switch (state.filter)
-				{
-					case ANISOTROPIC2X: 2;
-					case ANISOTROPIC4X: 4;
-					case ANISOTROPIC8X: 8;
-					case ANISOTROPIC16X: 16;
-					default: 1;
-				}
-
-				if (aniso > __context.__maxTextureMaxAnisotropy)
-				{
-					aniso = __context.__maxTextureMaxAnisotropy;
-				}
-
-				gl.texParameterf(gl.TEXTURE_2D, __context.__textureMaxAnisotropy, aniso);
+				case ANISOTROPIC2X, ANISOTROPIC4X, ANISOTROPIC8X, ANISOTROPIC16X:
+					__samplerStateFlags |= bgfx.SAMPLER_MAG_ANISOTROPIC;
+					__samplerStateFlags |= bgfx.SAMPLER_MIN_ANISOTROPIC;
+				default: // nothing
 			}
 
 			return true;

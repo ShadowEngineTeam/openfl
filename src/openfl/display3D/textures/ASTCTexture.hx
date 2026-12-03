@@ -44,72 +44,27 @@ import openfl.display3D.Context3D;
 		__isSRGB = isSRGB;
 		__isHDR = isHDR;
 
-		if (__context.isBGFX)
-		{
-			__parseASTCHeader(data);
-			if (!supported) return;
-
-			__getImageSize(data);
-			__getImageDimensions(data);
-
-			var bgfx = __context.bgfx;
-			var bgfxFormat:Int = __getASTCFormat(blockDimX, blockDimY);
-			// A format the device lacks is still usable when bgfx can decode it on upload
-			// (EMULATED): the texture then costs its uncompressed size, but it draws.
-			var required:Int = (__isSRGB ? bgfx.CAPS_FORMAT_TEXTURE_2D_SRGB : bgfx.CAPS_FORMAT_TEXTURE_2D) | bgfx.CAPS_FORMAT_TEXTURE_2D_EMULATED;
-
-			if (bgfxFormat == BGFXTextureFormat.Unknown || (bgfx.getCaps().formats[bgfxFormat] & required) == 0)
-			{
-				__showWarning('ASTC ${blockDimX}x${blockDimY} compression is not available on this device.');
-				supported = false;
-				return;
-			}
-
-			__format = bgfxFormat;
-			__internalFormat = bgfxFormat;
-			__optimizeForRenderToTexture = false;
-			__streamingLevels = 0;
-
-			__uploadASTCTextureFromByteArray(data);
-			return;
-		}
-
-		var gl = __context.gl;
-
-		var astcLdrExtension = gl.getExtension("KHR_texture_compression_astc_ldr");
-		var astcHdrExtension = gl.getExtension("KHR_texture_compression_astc_hdr");
-
-		var tokenExtension = astcLdrExtension != null ? astcLdrExtension : astcHdrExtension;
-
-		if (tokenExtension == null)
-		{
-			__showWarning("ASTC compression (LDR and HDR) is not available on this device.");
-			supported = false;
-			return;
-		}
-
-		if (__isHDR && astcHdrExtension == null)
-		{
-			__showWarning("ASTC HDR profile is not available on this device; the texture may render incorrectly.");
-		}
-
 		__parseASTCHeader(data);
 		if (!supported) return;
 
 		__getImageSize(data);
 		__getImageDimensions(data);
 
-		var formatName:String = __isSRGB ? 'COMPRESSED_SRGB8_ALPHA8_ASTC_${blockDimX}x${blockDimY}_KHR' : 'COMPRESSED_RGBA_ASTC_${blockDimX}x${blockDimY}_KHR';
+		var bgfx = __context.bgfx;
+		var bgfxFormat:Int = __getASTCFormat(blockDimX, blockDimY);
+		// A format the device lacks is still usable when bgfx can decode it on upload
+		// (EMULATED): the texture then costs its uncompressed size, but it draws.
+		var required:Int = (__isSRGB ? bgfx.CAPS_FORMAT_TEXTURE_2D_SRGB : bgfx.CAPS_FORMAT_TEXTURE_2D) | bgfx.CAPS_FORMAT_TEXTURE_2D_EMULATED;
 
-		if (!Reflect.fields(tokenExtension).contains(formatName))
+		if (bgfxFormat == BGFXTextureFormat.Unknown || (bgfx.getCaps().formats[bgfxFormat] & required) == 0)
 		{
-			trace('[ERROR] ASTC format: $formatName is invalid or unsupported on this device!');
+			__showWarning('ASTC ${blockDimX}x${blockDimY} compression is not available on this device.');
 			supported = false;
 			return;
 		}
-		__format = Reflect.getProperty(tokenExtension, formatName);
 
-		__internalFormat = __format;
+		__format = bgfxFormat;
+		__internalFormat = bgfxFormat;
 		__optimizeForRenderToTexture = false;
 		__streamingLevels = 0;
 
@@ -121,31 +76,16 @@ import openfl.display3D.Context3D;
 		var bytes:Bytes = cast data;
 		var textureBytes = new UInt8Array(bytes, IMAGE_DATA_OFFSET, imageSize);
 
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+
+		if (__textureID != null)
 		{
-			var bgfx = __context.bgfx;
-
-			if (__textureID != null)
-			{
-				bgfx.destroyTexture(__textureID);
-				__textureID = null;
-			}
-
-			__textureFlags = __isSRGB ? bgfx.TEXTURE_SRGB : Int64.make(0, 0);
-			__textureID = bgfx.createTexture2D(__width, __height, false, 1, __internalFormat, __textureFlags, bgfx.copy(textureBytes));
-			return;
+			bgfx.destroyTexture(__textureID);
+			__textureID = null;
 		}
 
-		var gl = __context.gl;
-
-		__textureTarget = gl.TEXTURE_2D;
-		__context.__bindGLTexture2D(__textureID);
-
-		gl.compressedTexImage2D(__textureTarget, 0, __internalFormat, __width, __height, 0, textureBytes);
-		gl.texParameteri(__textureTarget, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-		gl.texParameteri(__textureTarget, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-
-		__context.__bindGLTexture2D(null);
+		__textureFlags = __isSRGB ? bgfx.TEXTURE_SRGB : Int64.make(0, 0);
+		__textureID = bgfx.createTexture2D(__width, __height, false, 1, __internalFormat, __textureFlags, bgfx.copy(textureBytes));
 	}
 
 	@:noCompletion private override function __decodeToImage(data:ByteArray):lime.graphics.Image
@@ -232,37 +172,15 @@ import openfl.display3D.Context3D;
 
 		if (super.__setSamplerState(effectiveState))
 		{
-			if (__context.isBGFX)
+			var bgfx = __context.bgfx;
+			// bgfx has no per-texture anisotropic filtering
+			// it's defined globally by the reset flags
+			switch (state.filter)
 			{
-				var bgfx = __context.bgfx;
-				// bgfx has no per-texture anisotropic filtering
-				// it's defined globally by the reset flags
-				switch (state.filter)
-				{
-					case ANISOTROPIC2X, ANISOTROPIC4X, ANISOTROPIC8X, ANISOTROPIC16X:
-						__samplerStateFlags |= bgfx.SAMPLER_MAG_ANISOTROPIC;
-						__samplerStateFlags |= bgfx.SAMPLER_MIN_ANISOTROPIC;
-					default: // nothing
-				}
-			}
-			else if (__context.__maxTextureMaxAnisotropy != 0)
-			{
-				var gl = __context.gl;
-				var aniso:Float = switch (state.filter)
-				{
-					case ANISOTROPIC2X: 2;
-					case ANISOTROPIC4X: 4;
-					case ANISOTROPIC8X: 8;
-					case ANISOTROPIC16X: 16;
-					default: 1;
-				}
-
-				if (aniso > __context.__maxTextureMaxAnisotropy)
-				{
-					aniso = __context.__maxTextureMaxAnisotropy;
-				}
-
-				gl.texParameterf(gl.TEXTURE_2D, __context.__textureMaxAnisotropy, aniso);
+				case ANISOTROPIC2X, ANISOTROPIC4X, ANISOTROPIC8X, ANISOTROPIC16X:
+					__samplerStateFlags |= bgfx.SAMPLER_MAG_ANISOTROPIC;
+					__samplerStateFlags |= bgfx.SAMPLER_MIN_ANISOTROPIC;
+				default: // nothing
 			}
 
 			return true;

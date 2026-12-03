@@ -2,7 +2,6 @@ package openfl.text._internal;
 
 import haxe.Timer;
 import lime.graphics.cairo.CairoFontFace;
-import lime.graphics.opengl.GLTexture;
 import lime.system.System;
 import lime.utils.Log;
 import openfl.Vector;
@@ -83,7 +82,6 @@ class TextEngine
 	@:noCompletion private var __showCursor:Bool;
 	@:noCompletion private var __textFormat:TextFormat;
 	@:noCompletion private var __textLayout:TextLayout;
-	@:noCompletion private var __texture:GLTexture;
 	@:noCompletion private var __useIntAdvances:Null<Bool>;
 	@:noCompletion private var __useLetterSpacing:Null<Bool>;
 

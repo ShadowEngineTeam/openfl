@@ -175,598 +175,177 @@ import openfl.display3D.Program3D.BGFXUniformData;
 		index = 0;
 	}
 
-	@:noCompletion private function __disableGL(context:Context3D):Void
-	{
-		if (context.isOpenGL)
-		{
-			if (index < 0) return;
-
-			var gl = context.gl;
-
-			if (!__isUniform)
-			{
-				for (i in 0...__arrayLength)
-				{
-					gl.disableVertexAttribArray(index + i);
-				}
-			}
-		}
-	}
-
 	@:noCompletion private function __updateGL(context:Context3D, overrideValue:Array<T> = null):Void
 	{
-		if (context.isBGFX)
+		if (__bgfxUniform == null) return;
+
+		var value = overrideValue != null ? overrideValue : this.value;
+		var u = __bgfxUniform;
+
+		var floats = switch (u.type)
 		{
-			if (__bgfxUniform == null) return;
+			case MAT4: 16;
+			case MAT3: 9;
+			default: 4;
+		};
+		if (__bgfxData == null || __bgfxData.length != floats) __bgfxData = new Float32Array(floats);
 
-			var value = overrideValue != null ? overrideValue : this.value;
-			var u = __bgfxUniform;
+		var data = __bgfxData;
+		for (i in 0...data.length)
+			data[i] = 0.0;
 
-			var floats = switch (u.type)
-			{
-				case MAT4: 16;
-				case MAT3: 9;
-				default: 4;
-			};
-			if (__bgfxData == null || __bgfxData.length != floats) __bgfxData = new Float32Array(floats);
-
-			var data = __bgfxData;
-			for (i in 0...data.length)
-				data[i] = 0.0;
-
-			if (value != null && value.length >= __length)
-			{
-				var boolValue:Array<Bool> = __isBool ? cast value : null;
-				var floatValue:Array<Float> = __isFloat ? cast value : null;
-				var intValue:Array<Int> = __isInt ? cast value : null;
-
-				switch (type)
-				{
-					case BOOL:
-						data[0] = boolValue[0] ? 1.0 : 0.0;
-					case BOOL2:
-						data[0] = boolValue[0] ? 1.0 : 0.0;
-						data[1] = boolValue[1] ? 1.0 : 0.0;
-					case BOOL3:
-						data[0] = boolValue[0] ? 1.0 : 0.0;
-						data[1] = boolValue[1] ? 1.0 : 0.0;
-						data[2] = boolValue[2] ? 1.0 : 0.0;
-					case BOOL4:
-						data[0] = boolValue[0] ? 1.0 : 0.0;
-						data[1] = boolValue[1] ? 1.0 : 0.0;
-						data[2] = boolValue[2] ? 1.0 : 0.0;
-						data[3] = boolValue[3] ? 1.0 : 0.0;
-					case INT:
-						data[0] = intValue[0];
-					case INT2:
-						data[0] = intValue[0];
-						data[1] = intValue[1];
-					case INT3:
-						data[0] = intValue[0];
-						data[1] = intValue[1];
-						data[2] = intValue[2];
-					case INT4:
-						data[0] = intValue[0];
-						data[1] = intValue[1];
-						data[2] = intValue[2];
-						data[3] = intValue[3];
-					case FLOAT:
-						data[0] = floatValue[0];
-					case FLOAT2:
-						data[0] = floatValue[0];
-						data[1] = floatValue[1];
-					case FLOAT3:
-						data[0] = floatValue[0];
-						data[1] = floatValue[1];
-						data[2] = floatValue[2];
-					case FLOAT4:
-						data[0] = floatValue[0];
-						data[1] = floatValue[1];
-						data[2] = floatValue[2];
-						data[3] = floatValue[3];
-					case MATRIX2X2:
-						for (i in 0...4)
-							data[i] = floatValue[i];
-					case MATRIX3X3:
-						for (i in 0...9)
-							data[i] = floatValue[i];
-					case MATRIX4X4:
-						for (i in 0...16)
-							data[i] = floatValue[i];
-					default:
-				}
-			}
-
-			u.set(context.bgfx, data);
-			__setBGFXUseArray(context, false);
-		}
-		else if (context.isOpenGL)
+		if (value != null && value.length >= __length)
 		{
-			if (index < 0) return;
-
-			var gl = context.gl;
-
-			var value = overrideValue != null ? overrideValue : this.value;
-
 			var boolValue:Array<Bool> = __isBool ? cast value : null;
 			var floatValue:Array<Float> = __isFloat ? cast value : null;
 			var intValue:Array<Int> = __isInt ? cast value : null;
 
-			if (__isUniform)
+			switch (type)
 			{
-				if (value != null && value.length >= __length)
-				{
-					switch (type)
-					{
-						case BOOL:
-							gl.uniform1i(index, boolValue[0] ? 1 : 0);
-						case BOOL2:
-							gl.uniform2i(index, boolValue[0] ? 1 : 0, boolValue[1] ? 1 : 0);
-						case BOOL3:
-							gl.uniform3i(index, boolValue[0] ? 1 : 0, boolValue[1] ? 1 : 0, boolValue[2] ? 1 : 0);
-						case BOOL4:
-							gl.uniform4i(index, boolValue[0] ? 1 : 0, boolValue[1] ? 1 : 0, boolValue[2] ? 1 : 0, boolValue[3] ? 1 : 0);
-						case FLOAT:
-							gl.uniform1f(index, floatValue[0]);
-						case FLOAT2:
-							gl.uniform2f(index, floatValue[0], floatValue[1]);
-						case FLOAT3:
-							gl.uniform3f(index, floatValue[0], floatValue[1], floatValue[2]);
-						case FLOAT4:
-							gl.uniform4f(index, floatValue[0], floatValue[1], floatValue[2], floatValue[3]);
-
-						case MATRIX2X2:
-							for (i in 0...4)
-							{
-								__uniformMatrix[i] = floatValue[i];
-							}
-							gl.uniformMatrix2fv(index, false, __uniformMatrix);
-
-						// case MATRIX2X3:
-						// case MATRIX2X4:
-						// case MATRIX3X2:
-
-						case MATRIX3X3:
-							for (i in 0...9)
-							{
-								__uniformMatrix[i] = floatValue[i];
-							}
-							gl.uniformMatrix3fv(index, false, __uniformMatrix);
-
-						// case MATRIX3X4:
-						// case MATRIX4X2:
-						// case MATRIX4X3:
-
-						case MATRIX4X4:
-							for (i in 0...16)
-							{
-								__uniformMatrix[i] = floatValue[i];
-							}
-							gl.uniformMatrix4fv(index, false, __uniformMatrix);
-
-						case INT:
-							gl.uniform1i(index, intValue[0]);
-						case INT2:
-							gl.uniform2i(index, intValue[0], intValue[1]);
-						case INT3:
-							gl.uniform3i(index, intValue[0], intValue[1], intValue[2]);
-						case INT4:
-							gl.uniform4i(index, intValue[0], intValue[1], intValue[2], intValue[3]);
-
-						default:
-					}
-				}
-				else
-				{
-					switch (type)
-					{
-						case BOOL, INT:
-							gl.uniform1i(index, 0);
-						case BOOL2, INT2:
-							gl.uniform2i(index, 0, 0);
-						case BOOL3, INT3:
-							gl.uniform3i(index, 0, 0, 0);
-						case BOOL4, INT4:
-							gl.uniform4i(index, 0, 0, 0, 0);
-						case FLOAT:
-							gl.uniform1f(index, 0);
-						case FLOAT2:
-							gl.uniform2f(index, 0, 0);
-						case FLOAT3:
-							gl.uniform3f(index, 0, 0, 0);
-						case FLOAT4:
-							gl.uniform4f(index, 0, 0, 0, 0);
-
-						case MATRIX2X2:
-							for (i in 0...4)
-							{
-								__uniformMatrix[i] = 0;
-							}
-							gl.uniformMatrix2fv(index, false, __uniformMatrix);
-
-						// case MATRIX2X3:
-						// case MATRIX2X4:
-						// case MATRIX3X2:
-
-						case MATRIX3X3:
-							for (i in 0...9)
-							{
-								__uniformMatrix[i] = 0;
-							}
-							gl.uniformMatrix3fv(index, false, __uniformMatrix);
-
-						// case MATRIX3X4:
-						// case MATRIX4X2:
-						// case MATRIX4X3:
-
-						case MATRIX4X4:
-							for (i in 0...16)
-							{
-								__uniformMatrix[i] = 0;
-							}
-							gl.uniformMatrix4fv(index, false, __uniformMatrix);
-
-						default:
-					}
-				}
-			}
-			else
-			{
-				if (!__useArray && (value == null || value.length == __length))
-				{
-					for (i in 0...__arrayLength)
-					{
-						gl.disableVertexAttribArray(index + i);
-					}
-
-					if (value != null)
-					{
-						switch (type)
-						{
-							case BOOL:
-								gl.vertexAttrib1f(index, boolValue[0] ? 1 : 0);
-							case BOOL2:
-								gl.vertexAttrib2f(index, boolValue[0] ? 1 : 0, boolValue[1] ? 1 : 0);
-							case BOOL3:
-								gl.vertexAttrib3f(index, boolValue[0] ? 1 : 0, boolValue[1] ? 1 : 0, boolValue[2] ? 1 : 0);
-							case BOOL4:
-								gl.vertexAttrib4f(index, boolValue[0] ? 1 : 0, boolValue[1] ? 1 : 0, boolValue[2] ? 1 : 0, boolValue[3] ? 1 : 0);
-							case FLOAT:
-								gl.vertexAttrib1f(index, floatValue[0]);
-							case FLOAT2:
-								gl.vertexAttrib2f(index, floatValue[0], floatValue[1]);
-							case FLOAT3:
-								gl.vertexAttrib3f(index, floatValue[0], floatValue[1], floatValue[2]);
-							case FLOAT4:
-								gl.vertexAttrib4f(index, floatValue[0], floatValue[1], floatValue[2], floatValue[3]);
-
-							case MATRIX2X2:
-								for (i in 0...2)
-								{
-									gl.vertexAttrib2f(index + i, floatValue[i * 2], floatValue[i * 2 + 1]);
-								}
-
-							case MATRIX3X3:
-								for (i in 0...3)
-								{
-									gl.vertexAttrib3f(index + i, floatValue[i * 3], floatValue[i * 3 + 1], floatValue[i * 3 + 2]);
-								}
-
-							case MATRIX4X4:
-								for (i in 0...4)
-								{
-									gl.vertexAttrib4f(index + i, floatValue[i * 4], floatValue[i * 4 + 1], floatValue[i * 4 + 2], floatValue[i * 4 + 3]);
-								}
-
-							case INT:
-								gl.vertexAttrib1f(index, intValue[0]);
-							case INT2:
-								gl.vertexAttrib2f(index, intValue[0], intValue[1]);
-							case INT3:
-								gl.vertexAttrib3f(index, intValue[0], intValue[1], intValue[2]);
-							case INT4:
-								gl.vertexAttrib4f(index, intValue[0], intValue[1], intValue[2], intValue[3]);
-							default:
-						}
-					}
-					else
-					{
-						switch (type)
-						{
-							case BOOL, FLOAT, INT:
-								gl.vertexAttrib1f(index, 0);
-							case BOOL2, FLOAT2, INT2:
-								gl.vertexAttrib2f(index, 0, 0);
-							case BOOL3, FLOAT3, INT3:
-								gl.vertexAttrib3f(index, 0, 0, 0);
-							case BOOL4, FLOAT4, INT4:
-								gl.vertexAttrib4f(index, 0, 0, 0, 0);
-
-							case MATRIX2X2:
-								for (i in 0...2)
-								{
-									gl.vertexAttrib2f(index + i, 0, 0);
-								}
-
-							case MATRIX3X3:
-								for (i in 0...3)
-								{
-									gl.vertexAttrib3f(index + i, 0, 0, 0);
-								}
-
-							case MATRIX4X4:
-								for (i in 0...4)
-								{
-									gl.vertexAttrib4f(index + i, 0, 0, 0, 0);
-								}
-
-							default:
-						}
-					}
-				}
-				else
-				{
-					for (i in 0...__arrayLength)
-					{
-						gl.enableVertexAttribArray(index + i);
-					}
-				}
+				case BOOL:
+					data[0] = boolValue[0] ? 1.0 : 0.0;
+				case BOOL2:
+					data[0] = boolValue[0] ? 1.0 : 0.0;
+					data[1] = boolValue[1] ? 1.0 : 0.0;
+				case BOOL3:
+					data[0] = boolValue[0] ? 1.0 : 0.0;
+					data[1] = boolValue[1] ? 1.0 : 0.0;
+					data[2] = boolValue[2] ? 1.0 : 0.0;
+				case BOOL4:
+					data[0] = boolValue[0] ? 1.0 : 0.0;
+					data[1] = boolValue[1] ? 1.0 : 0.0;
+					data[2] = boolValue[2] ? 1.0 : 0.0;
+					data[3] = boolValue[3] ? 1.0 : 0.0;
+				case INT:
+					data[0] = intValue[0];
+				case INT2:
+					data[0] = intValue[0];
+					data[1] = intValue[1];
+				case INT3:
+					data[0] = intValue[0];
+					data[1] = intValue[1];
+					data[2] = intValue[2];
+				case INT4:
+					data[0] = intValue[0];
+					data[1] = intValue[1];
+					data[2] = intValue[2];
+					data[3] = intValue[3];
+				case FLOAT:
+					data[0] = floatValue[0];
+				case FLOAT2:
+					data[0] = floatValue[0];
+					data[1] = floatValue[1];
+				case FLOAT3:
+					data[0] = floatValue[0];
+					data[1] = floatValue[1];
+					data[2] = floatValue[2];
+				case FLOAT4:
+					data[0] = floatValue[0];
+					data[1] = floatValue[1];
+					data[2] = floatValue[2];
+					data[3] = floatValue[3];
+				case MATRIX2X2:
+					for (i in 0...4)
+						data[i] = floatValue[i];
+				case MATRIX3X3:
+					for (i in 0...9)
+						data[i] = floatValue[i];
+				case MATRIX4X4:
+					for (i in 0...16)
+						data[i] = floatValue[i];
+				default:
 			}
 		}
+
+		u.set(context.bgfx, data);
+		__setBGFXUseArray(context, false);
 	}
 
 	@:noCompletion private function __updateGLFromBuffer(context:Context3D, buffer:Float32Array, position:Int, length:Int, bufferOffset:Int):Void
 	{
-		if (context.isBGFX)
+		#if lime
+		if (!__isUniform && index != null && length > __length)
 		{
-			#if lime
-			if (!__isUniform && index != null && length > __length)
+			var vertexCount = Std.int(length / __length);
+			if (__bgfxAttribBuffer == null)
 			{
-				var vertexCount = Std.int(length / __length);
-				if (__bgfxAttribBuffer == null)
-				{
-					__bgfxAttribBuffer = context.createVertexBuffer(vertexCount, __length, Context3DBufferUsage.DYNAMIC_DRAW);
-					__bgfxAttribBuffer.__buildSingleAttribLayout(index, __length);
-				}
+				__bgfxAttribBuffer = context.createVertexBuffer(vertexCount, __length, Context3DBufferUsage.DYNAMIC_DRAW);
+				__bgfxAttribBuffer.__buildSingleAttribLayout(index, __length);
+			}
 
-				if (__bgfxAttribData == null || __bgfxAttribData.length != length) __bgfxAttribData = new Float32Array(length);
+			if (__bgfxAttribData == null || __bgfxAttribData.length != length) __bgfxAttribData = new Float32Array(length);
 
-				for (i in 0...length)
-				{
-					__bgfxAttribData[i] = buffer[position + i];
-				}
+			for (i in 0...length)
+			{
+				__bgfxAttribData[i] = buffer[position + i];
+			}
 
-				if (!__bgfxAttribBuffer.__uploadTransient(__bgfxAttribData))
-				{
-					__setBGFXUseArray(context, false);
-					return;
-				}
-
-				var format = switch (__length)
-				{
-					case 1: Context3DVertexBufferFormat.FLOAT_1;
-					case 2: Context3DVertexBufferFormat.FLOAT_2;
-					case 3: Context3DVertexBufferFormat.FLOAT_3;
-					default: Context3DVertexBufferFormat.FLOAT_4;
-				}
-				context.setVertexBufferAt(index, __bgfxAttribBuffer, bufferOffset * __length, format);
-
-				__setBGFXUseArray(context, true);
+			if (!__bgfxAttribBuffer.__uploadTransient(__bgfxAttribData))
+			{
+				__setBGFXUseArray(context, false);
 				return;
 			}
 
-			__setBGFXUseArray(context, false);
-			#end
-
-			if (__bgfxUniform == null || length < __length) return;
-
-			var u = __bgfxUniform;
-			var floats = switch (u.type)
+			var format = switch (__length)
 			{
-				case MAT4: 16;
-				case MAT3: 9;
-				default: 4;
+				case 1: Context3DVertexBufferFormat.FLOAT_1;
+				case 2: Context3DVertexBufferFormat.FLOAT_2;
+				case 3: Context3DVertexBufferFormat.FLOAT_3;
+				default: Context3DVertexBufferFormat.FLOAT_4;
 			}
-			if (__bgfxData == null || __bgfxData.length != floats) __bgfxData = new Float32Array(floats);
+			context.setVertexBufferAt(index, __bgfxAttribBuffer, bufferOffset * __length, format);
 
-			var data = __bgfxData;
-			for (i in 0...data.length)
-				data[i] = 0.0;
-
-			switch (type)
-			{
-				case BOOL, INT, FLOAT:
-					data[0] = buffer[position];
-				case BOOL2, INT2, FLOAT2:
-					data[0] = buffer[position];
-					data[1] = buffer[position + 1];
-				case BOOL3, INT3, FLOAT3:
-					data[0] = buffer[position];
-					data[1] = buffer[position + 1];
-					data[2] = buffer[position + 2];
-				case BOOL4, INT4, FLOAT4:
-					data[0] = buffer[position];
-					data[1] = buffer[position + 1];
-					data[2] = buffer[position + 2];
-					data[3] = buffer[position + 3];
-				case MATRIX2X2:
-					for (i in 0...4)
-						data[i] = buffer[position + i];
-				case MATRIX3X3:
-					for (i in 0...9)
-						data[i] = buffer[position + i];
-				case MATRIX4X4:
-					for (i in 0...16)
-						data[i] = buffer[position + i];
-				default:
-			}
-
-			u.set(context.bgfx, data);
+			__setBGFXUseArray(context, true);
+			return;
 		}
-		else if (context.isOpenGL)
+
+		__setBGFXUseArray(context, false);
+		#end
+
+		if (__bgfxUniform == null || length < __length) return;
+
+		var u = __bgfxUniform;
+		var floats = switch (u.type)
 		{
-			if (index < 0) return;
-
-			var gl = context.gl;
-
-			if (__isUniform)
-			{
-				if (length >= __length)
-				{
-					switch (type)
-					{
-						case BOOL, INT:
-							gl.uniform1i(index, Std.int(buffer[position]));
-						case BOOL2, INT2:
-							gl.uniform2i(index, Std.int(buffer[position]), Std.int(buffer[position + 1]));
-						case BOOL3, INT3:
-							gl.uniform3i(index, Std.int(buffer[position]), Std.int(buffer[position + 1]), Std.int(buffer[position + 2]));
-						case BOOL4, INT4:
-							gl.uniform4i(index, Std.int(buffer[position]), Std.int(buffer[position + 1]), Std.int(buffer[position + 2]),
-								Std.int(buffer[position + 3]));
-						case FLOAT:
-							gl.uniform1f(index, buffer[position]);
-						case FLOAT2:
-							gl.uniform2f(index, buffer[position], buffer[position + 1]);
-						case FLOAT3:
-							gl.uniform3f(index, buffer[position], buffer[position + 1], buffer[position + 2]);
-						case FLOAT4:
-							gl.uniform4f(index, buffer[position], buffer[position + 1], buffer[position + 2], buffer[position + 3]);
-
-						case MATRIX2X2:
-							for (i in 0...4)
-							{
-								__uniformMatrix[i] = buffer[position + i];
-							}
-							gl.uniformMatrix2fv(index, false, __uniformMatrix);
-
-						// case MATRIX2X3:
-						// case MATRIX2X4:
-						// case MATRIX3X2:
-
-						case MATRIX3X3:
-							for (i in 0...9)
-							{
-								__uniformMatrix[i] = buffer[position + i];
-							}
-							gl.uniformMatrix3fv(index, false, __uniformMatrix);
-
-						// case MATRIX3X4:
-						// case MATRIX4X2:
-						// case MATRIX4X3:
-
-						case MATRIX4X4:
-							for (i in 0...16)
-							{
-								__uniformMatrix[i] = buffer[position + i];
-							}
-							gl.uniformMatrix4fv(index, false, __uniformMatrix);
-
-						default:
-					}
-				}
-			}
-			else
-			{
-				if (!__internal && (length == 0 || length == __length))
-				{
-					for (i in 0...__arrayLength)
-					{
-						gl.disableVertexAttribArray(index + i);
-					}
-
-					if (length > 0)
-					{
-						switch (type)
-						{
-							case BOOL, FLOAT, INT:
-								gl.vertexAttrib1f(index, buffer[position]);
-							case BOOL2, FLOAT2, INT2:
-								gl.vertexAttrib2f(index, buffer[position], buffer[position + 1]);
-							case BOOL3, FLOAT3, INT3:
-								gl.vertexAttrib3f(index, buffer[position], buffer[position + 1], buffer[position + 2]);
-							case BOOL4, FLOAT4, INT4:
-								gl.vertexAttrib4f(index, buffer[position], buffer[position + 1], buffer[position + 2], buffer[position + 3]);
-
-							case MATRIX2X2:
-								for (i in 0...2)
-								{
-									gl.vertexAttrib2f(index + i, buffer[position + i * 2], buffer[position + i * 2 + 1]);
-								}
-
-							case MATRIX3X3:
-								for (i in 0...3)
-								{
-									gl.vertexAttrib3f(index + i, buffer[position + i * 3], buffer[position + i * 3 + 1], buffer[position + i * 3 + 2]);
-								}
-
-							case MATRIX4X4:
-								for (i in 0...4)
-								{
-									gl.vertexAttrib4f(index + i, buffer[position + i * 4], buffer[position + i * 4 + 1], buffer[position + i * 4 + 2],
-										buffer[position + i * 4 + 3]);
-								}
-
-							default:
-						}
-					}
-					else
-					{
-						switch (type)
-						{
-							case BOOL, FLOAT, INT:
-								gl.vertexAttrib1f(index, 0);
-							case BOOL2, FLOAT2, INT2:
-								gl.vertexAttrib2f(index, 0, 0);
-							case BOOL3, FLOAT3, INT3:
-								gl.vertexAttrib3f(index, 0, 0, 0);
-							case BOOL4, FLOAT4, INT4:
-								gl.vertexAttrib4f(index, 0, 0, 0, 0);
-
-							case MATRIX2X2:
-								for (i in 0...2)
-								{
-									gl.vertexAttrib2f(index + i, 0, 0);
-								}
-
-							case MATRIX3X3:
-								for (i in 0...3)
-								{
-									gl.vertexAttrib3f(index + i, 0, 0, 0);
-								}
-
-							case MATRIX4X4:
-								for (i in 0...4)
-								{
-									gl.vertexAttrib4f(index + i, 0, 0, 0, 0);
-								}
-
-							default:
-						}
-					}
-				}
-				else
-				{
-					var type = gl.FLOAT;
-					if (__isBool) type = gl.INT; // gl.BOOL;
-					else if (__isInt) type = gl.INT;
-
-					for (i in 0...__arrayLength)
-					{
-						gl.enableVertexAttribArray(index + i);
-					}
-
-					if (length > 0)
-					{
-						for (i in 0...__arrayLength)
-						{
-							gl.vertexAttribPointer(index + i, __length, type, false, __length * Float32Array.BYTES_PER_ELEMENT,
-								(position + (bufferOffset * __length) + (i * __arrayLength)) * Float32Array.BYTES_PER_ELEMENT);
-						}
-					}
-				}
-			}
+			case MAT4: 16;
+			case MAT3: 9;
+			default: 4;
 		}
+		if (__bgfxData == null || __bgfxData.length != floats) __bgfxData = new Float32Array(floats);
+
+		var data = __bgfxData;
+		for (i in 0...data.length)
+			data[i] = 0.0;
+
+		switch (type)
+		{
+			case BOOL, INT, FLOAT:
+				data[0] = buffer[position];
+			case BOOL2, INT2, FLOAT2:
+				data[0] = buffer[position];
+				data[1] = buffer[position + 1];
+			case BOOL3, INT3, FLOAT3:
+				data[0] = buffer[position];
+				data[1] = buffer[position + 1];
+				data[2] = buffer[position + 2];
+			case BOOL4, INT4, FLOAT4:
+				data[0] = buffer[position];
+				data[1] = buffer[position + 1];
+				data[2] = buffer[position + 2];
+				data[3] = buffer[position + 3];
+			case MATRIX2X2:
+				for (i in 0...4)
+					data[i] = buffer[position + i];
+			case MATRIX3X3:
+				for (i in 0...9)
+					data[i] = buffer[position + i];
+			case MATRIX4X4:
+				for (i in 0...16)
+					data[i] = buffer[position + i];
+			default:
+		}
+
+		u.set(context.bgfx, data);
 	}
 
 	@:noCompletion private inline function __setBGFXUseArray(context:Context3D, enabled:Bool):Void

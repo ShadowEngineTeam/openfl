@@ -451,9 +451,8 @@ class ShaderMacro
 
 	@:noCompletion private static inline function getDefaultGLVersion():String
 	{
-		// Specify the default glVersion.
-		// We can use compile defines to guess the value that prevents crashes in the majority of cases.
-		return #if lime_opengles "100" #else "120" #end;
+		// bgfx takes GLSL 1.20 and converts it for whichever renderer runs
+		return "120";
 	}
 
 	/**

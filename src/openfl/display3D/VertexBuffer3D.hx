@@ -9,7 +9,6 @@ import lime.graphics.bgfx.BGFXTransientVertexBuffer;
 import lime.graphics.bgfx.BGFXVertexBuffer;
 import lime.graphics.bgfx.BGFXVertexLayout;
 import lime.graphics.bgfx.BGFXVertexLayoutHandle;
-import lime.graphics.opengl.GLBuffer;
 import lime.utils.ArrayBufferView;
 import lime.utils.Float32Array;
 import openfl.Vector;
@@ -62,7 +61,6 @@ class VertexBuffer3D
 	@:noCompletion private var __tempFloat32Array:Float32Array;
 	@:noCompletion private var __usage:Context3DBufferUsage;
 	@:noCompletion private var __vertexSize:Int;
-	@:noCompletion private var __id:GLBuffer;
 	@:noCompletion private var __layoutStartVertex:Int = 0;
 	@:noCompletion private var __lastFrameId:Int = -1;
 	@:noCompletion private var __attribs:Array<BGFXVertexAttrib>;
@@ -87,12 +85,6 @@ class VertexBuffer3D
 		__numVertices = numVertices;
 		__vertexSize = dataPerVertex;
 
-		if (!__context.isBGFX)
-		{
-			var gl = __context.gl;
-			__id = gl.createBuffer();
-		}
-
 		__stride = __vertexSize * 4;
 		__usage = bufferUsage;
 	}
@@ -103,26 +95,18 @@ class VertexBuffer3D
 	**/
 	public function dispose():Void
 	{
-		if (__context.isBGFX)
+		if (__vbh != null)
 		{
-			if (__vbh != null)
+			var bgfx = __context.bgfx;
+			switch (__vbh)
 			{
-				var bgfx = __context.bgfx;
-				switch (__vbh)
-				{
-					case Static(vb):
-						bgfx.destroyVertexBuffer(vb);
-					case Dynamic(dvb):
-						bgfx.destroyDynamicVertexBuffer(dvb);
-					case Transient(_, _):
-						// bgfx clears those internally at the end of the frame
-				}
+				case Static(vb):
+					bgfx.destroyVertexBuffer(vb);
+				case Dynamic(dvb):
+					bgfx.destroyDynamicVertexBuffer(dvb);
+				case Transient(_, _):
+					// bgfx clears those internally at the end of the frame
 			}
-		}
-		else
-		{
-			var gl = __context.gl;
-			gl.deleteBuffer(__id);
 		}
 	}
 
@@ -169,90 +153,71 @@ class VertexBuffer3D
 
 		if (byteLength < 0 || byteLength > data.byteLength) byteLength = data.byteLength;
 
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+
+		var reupload = (__lastFrameId == __context.__frameId);
+		if (__transientDynamic && !__skipTransient && __uploadTransient(data, byteLength))
 		{
-			var bgfx = __context.bgfx;
-
-			var reupload = (__lastFrameId == __context.__frameId);
-			if (__transientDynamic && !__skipTransient && __uploadTransient(data, byteLength))
-			{
-				__lastFrameId = __context.__frameId;
-				return;
-			}
-
-			if (__vbh != null)
-			{
-				switch (__vbh)
-				{
-					case Transient(_, _):
-						__vbh = null;
-						__transientData = null;
-						__transientDataLength = -1;
-					default:
-				}
-			}
-
-			var mem = bgfx.copy(data);
-			switch (__usage)
-			{
-				case STATIC_DRAW:
-					if (__vbh != null)
-					{
-						switch (__vbh)
-						{
-							case Static(vb): bgfx.destroyVertexBuffer(vb);
-							case Dynamic(dvb): bgfx.destroyDynamicVertexBuffer(dvb);
-							case Transient(_, _): // bgfx clears those internally at the end of the frame
-						}
-
-						__vbh = null;
-					}
-
-					__vbh = Static(bgfx.createVertexBuffer(mem, __getBaseLayout()));
-
-				case DYNAMIC_DRAW:
-					if (__vbh != null)
-					{
-						switch (__vbh)
-						{
-							case Dynamic(dvb):
-								if (!reupload)
-								{
-									bgfx.updateDynamicVertexBuffer(dvb, 0, mem);
-								}
-								else
-								{
-									__context.__buffersReset.push(() -> __context.bgfx.destroyDynamicVertexBuffer(dvb));
-									__vbh = Dynamic(bgfx.createDynamicVertexBufferMem(mem, __getBaseLayout(), bgfx.BUFFER_ALLOW_RESIZE));
-								}
-							default:
-						}
-					}
-					else
-					{
-						__vbh = Dynamic(bgfx.createDynamicVertexBufferMem(mem, __getBaseLayout(), bgfx.BUFFER_ALLOW_RESIZE));
-					}
-			}
-
 			__lastFrameId = __context.__frameId;
-			__memoryUsage = data.byteLength;
+			return;
 		}
-		else
-		{
-			var gl = __context.gl;
-			var usage = (__usage == Context3DBufferUsage.DYNAMIC_DRAW) ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
-			__context.__bindGLArrayBuffer(__id);
 
-			if (__memoryUsage >= data.byteLength)
+		if (__vbh != null)
+		{
+			switch (__vbh)
 			{
-				gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, byteLength);
-			}
-			else
-			{
-				gl.bufferData(gl.ARRAY_BUFFER, data, usage);
-				__memoryUsage = data.byteLength;
+				case Transient(_, _):
+					__vbh = null;
+					__transientData = null;
+					__transientDataLength = -1;
+				default:
 			}
 		}
+
+		var mem = bgfx.copy(data);
+		switch (__usage)
+		{
+			case STATIC_DRAW:
+				if (__vbh != null)
+				{
+					switch (__vbh)
+					{
+						case Static(vb): bgfx.destroyVertexBuffer(vb);
+						case Dynamic(dvb): bgfx.destroyDynamicVertexBuffer(dvb);
+						case Transient(_, _): // bgfx clears those internally at the end of the frame
+					}
+
+					__vbh = null;
+				}
+
+				__vbh = Static(bgfx.createVertexBuffer(mem, __getBaseLayout()));
+
+			case DYNAMIC_DRAW:
+				if (__vbh != null)
+				{
+					switch (__vbh)
+					{
+						case Dynamic(dvb):
+							if (!reupload)
+							{
+								bgfx.updateDynamicVertexBuffer(dvb, 0, mem);
+							}
+							else
+							{
+								__context.__buffersReset.push(() -> __context.bgfx.destroyDynamicVertexBuffer(dvb));
+								__vbh = Dynamic(bgfx.createDynamicVertexBufferMem(mem, __getBaseLayout(), bgfx.BUFFER_ALLOW_RESIZE));
+							}
+						default:
+					}
+				}
+				else
+				{
+					__vbh = Dynamic(bgfx.createDynamicVertexBufferMem(mem, __getBaseLayout(), bgfx.BUFFER_ALLOW_RESIZE));
+				}
+		}
+
+		__lastFrameId = __context.__frameId;
+		__memoryUsage = data.byteLength;
 	}
 
 	/**

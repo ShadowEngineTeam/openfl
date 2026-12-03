@@ -3,7 +3,6 @@ package openfl.display3D;
 import lime.graphics.bgfx.BGFXDynamicIndexBuffer;
 import lime.graphics.bgfx.BGFXIndexBuffer;
 import lime.graphics.bgfx.BGFXTransientIndexBuffer;
-import lime.graphics.opengl.GLBuffer;
 import lime.utils.ArrayBufferView;
 import lime.utils.UInt16Array;
 import openfl.Vector;
@@ -31,7 +30,6 @@ import openfl.utils.ByteArray;
 	@:noCompletion private var __numIndices:Int;
 	@:noCompletion private var __tempUInt16Array:UInt16Array;
 	@:noCompletion private var __usage:Context3DBufferUsage;
-	@:noCompletion private var __id:GLBuffer;
 	@:noCompletion private var __idbh:BGFXIndexBufferHandle;
 	@:noCompletion private var __lastFrameId:Int = -1;
 	@:noCompletion private var __transientData:ArrayBufferView;
@@ -44,12 +42,6 @@ import openfl.utils.ByteArray;
 		__context = context3D;
 		__numIndices = numIndices;
 
-		if (!__context.isBGFX)
-		{
-			var gl = __context.gl;
-			__id = gl.createBuffer();
-		}
-
 		__usage = bufferUsage;
 	}
 
@@ -59,23 +51,15 @@ import openfl.utils.ByteArray;
 	**/
 	public function dispose():Void
 	{
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+		switch (__idbh)
 		{
-			var bgfx = __context.bgfx;
-			switch (__idbh)
-			{
-				case Static(idb):
-					bgfx.destroyIndexBuffer(idb);
-				case Dynamic(didb):
-					bgfx.destroyDynamicIndexBuffer(didb);
-				case Transient(_, _):
-					// bgfx clears those internally at the end of the frame
-			}
-		}
-		else
-		{
-			var gl = __context.gl;
-			gl.deleteBuffer(__id);
+			case Static(idb):
+				bgfx.destroyIndexBuffer(idb);
+			case Dynamic(didb):
+				bgfx.destroyDynamicIndexBuffer(didb);
+			case Transient(_, _):
+				// bgfx clears those internally at the end of the frame
 		}
 	}
 
@@ -116,85 +100,72 @@ import openfl.utils.ByteArray;
 	{
 		if (data == null) return;
 
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+
+		if (__transientDynamic && !__skipTransient && __uploadTransient(data, byteLength))
 		{
-			var bgfx = __context.bgfx;
-
-			if (__transientDynamic && !__skipTransient && __uploadTransient(data, byteLength))
-			{
-				__lastFrameId = __context.__frameId;
-				return;
-			}
-
-			var mem = bgfx.copy(data);
-			var reupload = __lastFrameId == __context.__frameId;
-
-			if (__idbh != null)
-			{
-				switch (__idbh)
-				{
-					case Transient(_, _):
-						__idbh = null;
-						__transientData = null;
-						__transientDataLength = -1;
-					default:
-				}
-			}
-
-			switch (__usage)
-			{
-				case STATIC_DRAW:
-					if (__idbh != null)
-					{
-						switch (__idbh)
-						{
-							case Static(idb): bgfx.destroyIndexBuffer(idb);
-							case Dynamic(didb): bgfx.destroyDynamicIndexBuffer(didb);
-							case Transient(_, _):
-								// bgfx clears those internally at the end of the frame
-						}
-
-						__idbh = null;
-					}
-
-					__idbh = Static(bgfx.createIndexBuffer(mem));
-
-				case DYNAMIC_DRAW:
-					if (__idbh != null)
-					{
-						switch (__idbh)
-						{
-							case Dynamic(didb):
-								if (!reupload)
-								{
-									bgfx.updateDynamicIndexBuffer(didb, 0, mem);
-								}
-								else
-								{
-									__context.__buffersReset.push(() -> __context.bgfx.destroyDynamicIndexBuffer(didb));
-									__idbh = Dynamic(bgfx.createDynamicIndexBufferMem(mem, bgfx.BUFFER_ALLOW_RESIZE));
-								}
-							default:
-						}
-					}
-					else
-					{
-						__idbh = Dynamic(bgfx.createDynamicIndexBufferMem(mem, bgfx.BUFFER_ALLOW_RESIZE));
-					}
-			}
-
 			__lastFrameId = __context.__frameId;
+			return;
 		}
-		else
-		{
-			var gl = __context.gl;
-			var usage = (__usage == Context3DBufferUsage.DYNAMIC_DRAW) ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW;
-			__context.__bindGLElementArrayBuffer(__id);
 
-			if (__memoryUsage == data.byteLength) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, data);
-			else
-				gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data, usage);
+		var mem = bgfx.copy(data);
+		var reupload = __lastFrameId == __context.__frameId;
+
+		if (__idbh != null)
+		{
+			switch (__idbh)
+			{
+				case Transient(_, _):
+					__idbh = null;
+					__transientData = null;
+					__transientDataLength = -1;
+				default:
+			}
 		}
+
+		switch (__usage)
+		{
+			case STATIC_DRAW:
+				if (__idbh != null)
+				{
+					switch (__idbh)
+					{
+						case Static(idb): bgfx.destroyIndexBuffer(idb);
+						case Dynamic(didb): bgfx.destroyDynamicIndexBuffer(didb);
+						case Transient(_, _):
+							// bgfx clears those internally at the end of the frame
+					}
+
+					__idbh = null;
+				}
+
+				__idbh = Static(bgfx.createIndexBuffer(mem));
+
+			case DYNAMIC_DRAW:
+				if (__idbh != null)
+				{
+					switch (__idbh)
+					{
+						case Dynamic(didb):
+							if (!reupload)
+							{
+								bgfx.updateDynamicIndexBuffer(didb, 0, mem);
+							}
+							else
+							{
+								__context.__buffersReset.push(() -> __context.bgfx.destroyDynamicIndexBuffer(didb));
+								__idbh = Dynamic(bgfx.createDynamicIndexBufferMem(mem, bgfx.BUFFER_ALLOW_RESIZE));
+							}
+						default:
+					}
+				}
+				else
+				{
+					__idbh = Dynamic(bgfx.createDynamicIndexBufferMem(mem, bgfx.BUFFER_ALLOW_RESIZE));
+				}
+		}
+
+		__lastFrameId = __context.__frameId;
 
 		__memoryUsage = data.byteLength;
 	}

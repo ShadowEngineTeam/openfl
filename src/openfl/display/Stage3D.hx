@@ -2,7 +2,6 @@ package openfl.display;
 
 import haxe.Timer;
 import lime.graphics.RenderContext;
-import lime.graphics.opengl.GL;
 import openfl.Vector;
 import openfl.display3D.Context3D;
 import openfl.display3D.Context3DProfile;
@@ -47,7 +46,6 @@ import openfl.geom.Matrix3D;
 	@see `openfl.display.Stage`
 	@see `openfl.display3D.Context3D`
 **/
-@:access(lime.graphics.opengl.GL)
 @:access(openfl.display3D.Context3D)
 @:access(openfl.display3D.Program3D)
 @:access(openfl.display.Bitmap)

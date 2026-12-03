@@ -112,7 +112,6 @@ import openfl.utils.ByteArray;
 	and AIR.
 **/
 @:access(openfl.display3D.backends.bgfx.BGFXContext3D)
-@:access(openfl.display3D.backends.opengl.OpenGLContext3D)
 @:access(openfl.display3D.IContext3D)
 @:allow(openfl.display._internal)
 @:allow(openfl.display3D.textures)
@@ -150,34 +149,13 @@ class Context3D extends EventDispatcher
 	{
 		super();
 
-		switch (stage.window.context.type)
-		{
-			case BGFX:
-				__backend = new openfl.display3D.backends.bgfx.BGFXContext3D(this, stage, contextState, stage3D);
-			case OPENGL, OPENGLES:
-				__backend = new openfl.display3D.backends.opengl.OpenGLContext3D(this, stage, contextState, stage3D);
-			default:
-				throw "Context3D is not supported on the current context backend";
-		}
+		if (stage.window.context.type != BGFX)
+			throw "Context3D is not supported on the current context backend";
+
+		__backend = new openfl.display3D.backends.bgfx.BGFXContext3D(this, stage, contextState, stage3D);
 	}
 
-	/**
-	 * Defines wether this context is a `BGFX` context.
-	 */
-	public var isBGFX(get, never):Bool;
-
-	/**
-	 * Defines wether this context is an `OpenGL` context.
-	 */
-	public var isOpenGL(get, never):Bool;
-
-	public var gl(get, never):#if lime openfl.display3D.OpenFLRenderContext #else Dynamic #end;
-
-	@:noCompletion private var __gl:#if lime openfl.display3D.OpenFLRenderContext #else Dynamic #end;
 	@:noCompletion private var __bgfx:BGFXRenderContext;
-
-	@:noCompletion private inline function get_gl()
-		return __gl;
 
 	public var bgfx(get, never):BGFXRenderContext;
 
@@ -1354,28 +1332,8 @@ class Context3D extends EventDispatcher
 	@:noCompletion private function __setGLScissorTest(enable:Bool):Void
 		__backend.__setGLScissorTest(enable);
 
-	@:noCompletion private function __bindGLTexture2D(texture:Dynamic):Void
-		__backend.__bindGLTexture2D(texture);
-
-	@:noCompletion private function __invalidateGLTexture2D(texture:Dynamic):Void
-		__backend.__invalidateGLTexture2D(texture);
-
-	@:noCompletion private function __bindGLTextureCubeMap(texture:Dynamic):Void
-		__backend.__bindGLTextureCubeMap(texture);
-
-	@:noCompletion private function __bindGLArrayBuffer(buffer:Dynamic):Void
-		__backend.__bindGLArrayBuffer(buffer);
-
-	@:noCompletion private function __bindGLElementArrayBuffer(buffer:Dynamic):Void
-		__backend.__bindGLElementArrayBuffer(buffer);
-
-	@:noCompletion private function __bindGLFramebuffer(framebuffer:Dynamic):Void
-		__backend.__bindGLFramebuffer(framebuffer);
-
 	@:noCompletion public function __blitTexture(dst:TextureBase, src:TextureBase, width:Int, height:Int):Bool
 	{
-		if (!isBGFX) return false;
-
 		return cast(__backend, openfl.display3D.backends.bgfx.BGFXContext3D).__blitTexture(dst, src, width, height);
 	}
 
@@ -1395,15 +1353,8 @@ class Context3D extends EventDispatcher
 
 	@:noCompletion public function __getRenderTargetSize():Point
 	{
-		if (!isBGFX) return new Point(backBufferWidth, backBufferHeight);
-
 		return cast(__backend, openfl.display3D.backends.bgfx.BGFXContext3D).__getRenderTargetSize();
 	}
-
-	@:noCompletion private var __glDepthStencilFormat(get, never):Int;
-
-	@:noCompletion private inline function get___glDepthStencilFormat():Int
-		return __backend.__glDepthStencilFormat;
 
 	@:noCompletion private var __bgfxDepthFormat(get, never):Int;
 
@@ -1419,10 +1370,4 @@ class Context3D extends EventDispatcher
 
 	@:noCompletion private inline function get___textureMaxAnisotropy():Int
 		return __backend.__textureMaxAnisotropy;
-
-	@:noCompletion private inline function get_isBGFX():Bool
-		return __stage.window.context.type == BGFX;
-
-	@:noCompletion private inline function get_isOpenGL():Bool
-		return __stage.window.context.type == OPENGL || __stage.window.context.type == OPENGLES;
 }

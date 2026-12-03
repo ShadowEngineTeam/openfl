@@ -5,8 +5,6 @@ import lime.graphics.bgfx.BGFXShader;
 import lime.graphics.bgfx.BGFXUniform;
 import lime.graphics.bgfx.BGFXUniformInfo;
 import lime.graphics.bgfx.BGFXUniformType;
-import lime.graphics.opengl.GLProgram;
-import lime.graphics.opengl.GLShader;
 import lime.utils.Float32Array;
 import lime.utils.Log;
 import openfl.Lib;
@@ -200,12 +198,6 @@ class Shader
 	public var shaderProgram(get, never):Dynamic;
 
 	/**
-		The compiled GLProgram if available. This is `null` when the shader runs on a
-		renderer other than OpenGL; use `shaderProgram` there.
-	**/
-	public var glProgram(get, never):GLProgram;
-
-	/**
 		The default GLSL vertex header, before being applied to the vertex source.
 	**/
 	public var glVertexHeaderRaw(get, null):String;
@@ -385,209 +377,11 @@ class Shader
 	// }
 	// return shader;
 	// }
-	@:noCompletion private function __createGLShader(source:String, type:Int):GLShader
-	{
-		var gl = __context.gl;
-
-		var shader = gl.createShader(type);
-		gl.shaderSource(shader, source);
-		gl.compileShader(shader);
-		var shaderInfoLog = gl.getShaderInfoLog(shader);
-		var hasInfoLog = shaderInfoLog != null && StringTools.trim(shaderInfoLog) != "";
-		var isError = gl.getShaderParameter(shader, gl.COMPILE_STATUS) == 0;
-
-		if (hasInfoLog || isError)
-		{
-			__logGLShaderInfo(isError, type, shaderInfoLog, source);
-		}
-
-		return shader;
-	}
-
-	/**
-	 * Retrieves the line number from a shader log line.
-	 */
-	#if windows
-	// 0(5) : whatever
-	@:noCompletion private var __lineExtractor = ~/^\d+\((\d+)\) : (.+$)/;
-	#else // (macos || linux)
-	// ERROR: 0:5:whatever
-	@:noCompletion private var __lineExtractor = ~/^\w+?: \d+:(\d+):(.+$)/;
-	#end
-
-	/**
-	 * Searches for strings that have only whitespace.
-	 *
-	 * **Note:** Searching for all whitespace via `~/^\s*$/` caused false-negatives,
-	 * notably: `String.fromCharCode(0)` is `false` but `\W` is `true`.
-	 */
-	@:noCompletion private var __isEmptyLine = ~/^\W*$/;
-
-	@:noCompletion private function __logGLShaderInfo(isError:Bool, type:Int, infoLog:String, source:String):Void
-	{
-		var message = "";
-		var lines = source.split("\n");
-		var failingLine:String = null;
-		for (log in infoLog.split("\n"))
-		{
-			// ignore empty lines
-			if (__isEmptyLine.match(log)) continue;
-
-			// look for a line number
-			if (!__lineExtractor.match(log))
-			{
-				// Could not find expected info, abort pretty formatting
-				failingLine = log;
-				break;
-			}
-
-			var lineNumberStr = __lineExtractor.matched(1);
-			var lineNumber = Std.parseInt(lineNumberStr);
-			var info = __lineExtractor.matched(2);
-			if (lineNumber >= lines.length)
-			{
-				// EOF errors will not have a valid line
-				message += '\n\n $lineNumber | $info';
-			}
-			else
-			{
-				// Add the relevant line to each log
-				var line = lines[lineNumber - 1];
-				var indent = StringTools.lpad("|", " ", lineNumberStr.length + 3);
-				message += '\n\n $lineNumber | $line\n$indent ${info}';
-			}
-		}
-
-		// If we couldn't parse the logs, output the old, verbose format
-		if (failingLine != null) message = '\nFailed to simplify log:"$failingLine"\n$infoLog\n$source';
-
-		var typeName = (type == __context.gl.VERTEX_SHADER) ? "vertex" : "fragment";
-		if (isError)
-		{
-			#if (!macro && USING_SHADOW_ENGINE)
-			backend.CoolUtil.showPopUp('Error compiling $typeName shader $message\n\nSource:\n$source', 'Shader Compile Error!');
-			#else
-			Log.error('Error compiling $typeName shader $message\n\nSource:\n$source');
-			#end
-		}
-		else
-			Log.debug('Info compiling $typeName shader $message');
-
-		#if (sys && !macro && USING_SHADOW_ENGINE)
-		@:privateAccess // I'm lazy
-		backend.CrashHandler.saveErrorMessage('Error compiling $typeName shader $message\n\nSource:\n$source');
-		#end
-	}
-
-	@:noCompletion private function __createGLProgram(vertexSource:String, fragmentSource:String):GLProgram
-	{
-		var gl = __context.gl;
-
-		var vertexShader = __createGLShader(vertexSource, gl.VERTEX_SHADER);
-		var fragmentShader = __createGLShader(fragmentSource, gl.FRAGMENT_SHADER);
-
-		var program = gl.createProgram();
-
-		// Fix support for drivers that don't draw if attribute 0 is disabled
-		for (param in __paramFloat)
-		{
-			if (param.name.indexOf("Position") > -1 && StringTools.startsWith(param.name, "openfl_"))
-			{
-				gl.bindAttribLocation(program, 0, param.name);
-				break;
-			}
-		}
-
-		gl.attachShader(program, vertexShader);
-		gl.attachShader(program, fragmentShader);
-		gl.linkProgram(program);
-
-		if (gl.getProgramParameter(program, gl.LINK_STATUS) == 0)
-		{
-			var message = "Unable to initialize the shader program";
-			message += "\n" + gl.getProgramInfoLog(program);
-			Log.error(message);
-		}
-
-		return program;
-	}
-
-	@:noCompletion private function __disable():Void
-	{
-		if (program != null)
-		{
-			__disableGL();
-		}
-	}
-
-	@:noCompletion private function __disableGL():Void
-	{
-		if (__context.isOpenGL)
-		{
-			var gl = __context.gl;
-
-			var textureCount = 0;
-
-			for (input in __inputBitmapData)
-			{
-				input.__disableGL(__context, textureCount);
-				textureCount++;
-				if (textureCount == gl.MAX_TEXTURE_IMAGE_UNITS) break;
-			}
-
-			for (parameter in __paramBool)
-			{
-				parameter.__disableGL(__context);
-			}
-
-			for (parameter in __paramFloat)
-			{
-				parameter.__disableGL(__context);
-			}
-
-			for (parameter in __paramInt)
-			{
-				parameter.__disableGL(__context);
-			}
-
-			__context.__bindGLArrayBuffer(null);
-
-			if (__context.__context.type == OPENGL)
-			{
-				gl.disable(gl.TEXTURE_2D);
-			}
-		}
-	}
+	@:noCompletion private function __disable():Void {}
 
 	@:noCompletion private function __enable():Void
 	{
 		__init();
-
-		if (program != null)
-		{
-			__enableGL();
-		}
-	}
-
-	@:noCompletion private function __enableGL():Void
-	{
-		if (__context.isOpenGL)
-		{
-			var textureCount = 0;
-
-			var gl = __context.gl;
-
-			for (input in __inputBitmapData)
-			{
-				gl.uniform1i(input.index, textureCount);
-				textureCount++;
-			}
-
-			if (__context.__context.type == OPENGL && textureCount > 0)
-			{
-				gl.enable(gl.TEXTURE_2D);
-			}
-		}
 	}
 
 	@:noCompletion private function __init():Void
@@ -601,72 +395,6 @@ class Shader
 		{
 			__initGL();
 		}
-	}
-
-	/**
-	 * Core extensions in GLSL ES 3.00.
-	 */
-	@:noCompletion private static var __gles3CoreExtensions:Array<String> = [
-		"GL_OES_standard_derivatives",
-		"GL_EXT_draw_buffers",
-		"GL_EXT_shader_texture_lod",
-		"GL_EXT_frag_depth"
-	];
-
-	/**
-	 * Whether the shader has to be compiled as GLSL ES 3.00.
-	 */
-	@:noCompletion private function __needsGLES3Source(fragmentSource:String):Bool
-	{
-		if (__context.__context.type != OPENGLES) return false;
-		if (OpenGLRenderer.__drawBuffersEXT == true) return false;
-		if (Std.parseFloat(__context.__context.version) < 3) return false;
-
-		return ~/gl_FragData\s*\[\s*[0-9]/.match(fragmentSource);
-	}
-
-	@:noCompletion private function __convertGLES3Source(source:String, isFragment:Bool):String
-	{
-		source = ~/\btexture2DProj\b/g.replace(source, "textureProj");
-		source = ~/\b(texture2DLodEXT|texture2DLod|textureCubeLodEXT|textureCubeLod)\b/g.replace(source, "textureLod");
-		source = ~/\b(texture2D|textureCube)\b/g.replace(source, "texture");
-
-		if (isFragment)
-		{
-			source = ~/\bvarying\b/g.replace(source, "in");
-			source = ~/\bgl_FragData\s*\[\s*(\d+)\s*\]/g.replace(source, "openfl_FragData$1");
-			source = ~/\bgl_FragColor\b/g.replace(source, "openfl_FragData0");
-		}
-		else
-		{
-			source = ~/\battribute\b/g.replace(source, "in");
-			source = ~/\bvarying\b/g.replace(source, "out");
-		}
-
-		return source;
-	}
-
-	@:noCompletion private function __buildGLES3Outputs(fragmentSource:String):String
-	{
-		var maxIndex = 0;
-		var regex = ~/gl_FragData\s*\[\s*(\d+)\s*\]/;
-		var remaining = fragmentSource;
-
-		while (regex.match(remaining))
-		{
-			var index = Std.parseInt(regex.matched(1));
-			if (index > maxIndex) maxIndex = index;
-			remaining = regex.matchedRight();
-		}
-
-		var outputs = "";
-
-		for (i in 0...maxIndex + 1)
-		{
-			outputs += "layout(location = " + i + ") out vec4 openfl_FragData" + i + ";\n";
-		}
-
-		return outputs;
 	}
 
 	@:noCompletion private function __applyFragData(src:String):String
@@ -697,61 +425,6 @@ class Shader
 		return res;
 	}
 
-	@:noCompletion private function __buildSourcePrefix(isFragment:Bool, gles3:Bool = false):String
-	{
-		var extensions = "";
-
-		var extList = (isFragment ? __glFragmentExtensions : __glVertexExtensions);
-
-		for (ext in extList)
-		{
-			if (gles3 && __gles3CoreExtensions.contains(ext.name)) continue;
-			extensions += "#extension " + ext.name + " : " + ext.behavior + "\n";
-		}
-
-		var standardDerivativesSupported = Context3DRenderer.__standardDerivativesSupported && isFragment;
-
-		if (standardDerivativesSupported && !gles3)
-		{
-			extensions += "#extension GL_OES_standard_derivatives : enable\n";
-		}
-
-		if (gles3)
-		{
-			// GLSL ES 3.00 is the core language, so no extensions are needed.
-		}
-		else if (OpenGLRenderer.__drawBuffersEXT)
-		{
-			extensions += "#extension GL_EXT_draw_buffers : enable\n";
-		}
-		else if (OpenGLRenderer.__drawBuffersARB)
-		{
-			extensions += "#extension GL_ARB_draw_buffers : enable\n";
-		}
-
-		// #version must be the first directive and cannot be repeated,
-		// while #extension directives must be before any non-preprocessor tokens.
-
-		var prefix = "#version "
-			+ (gles3 ? "300 es" : glVersion)
-			+ "\n"
-			+ extensions
-			+ "#ifdef GL_ES\n"
-			+ (precisionHint == FULL ?
-				"#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
-				+ "precision highp float;\n"
-				+ "#else\n"
-				+ "precision mediump float;\n"
-				+ "#endif\n"
-				: "precision lowp float;\n")
-			+ "#endif\n"
-			+ "#ifndef mul\n"
-			+ "#define mul(a, b) ((a) * (b))\n"
-			+ "#endif\n";
-
-		return prefix;
-	}
-
 	@:noCompletion private function __initGL():Void
 	{
 		if ((__glSourceDirty || __paramBool == null) && !__processOnly)
@@ -772,22 +445,9 @@ class Shader
 
 		if (__context != null && program == null)
 		{
-			// The GLSL rewrite below targets the OpenGL context; bgfx gets the raw sources and
-			// converts them itself (see `Program3D.uploadSources`).
-			if (process && __context.isOpenGL)
-			{
-				__initProcessing(glFragmentSource, glVertexSource);
-				return;
-			}
-
+			// bgfx gets the raw sources and converts them itself (see `Program3D.uploadSources`)
 			var vertex:String = '';
 			var fragment:String = '';
-
-			if (!__context.isBGFX)
-			{
-				vertex += __buildSourcePrefix(false);
-				fragment += __buildSourcePrefix(true);
-			}
 
 			__processedVertexSource = vertex += glVertexSource;
 			// do NOT mess with the frag data if the shader has it's own!
@@ -827,102 +487,42 @@ class Shader
 
 			if (program != null)
 			{
-				if (__context.isOpenGL)
+				for (input in __inputBitmapData)
 				{
-					var gl = __context.gl;
+					var sampler = program.__bgfxSamplers.get(input.name);
+					input.__bgfxSamplerID = (sampler != null && sampler.samplerID != null) ? sampler.samplerID : -1;
+				}
 
-					for (input in __inputBitmapData)
-					{
-						if (input.__isUniform)
-						{
-							input.index = gl.getUniformLocation(shaderProgram, input.name);
-						}
-						else
-						{
-							input.index = gl.getAttribLocation(shaderProgram, input.name);
-						}
-					}
+				for (parameter in __paramBool)
+				{
+					var uniform = program.__bgfxUniforms.get(parameter.name);
+					if (uniform == null) uniform = program.__bgfxUniforms.get(parameter.name + "_internal");
+					parameter.__bgfxUniform = uniform;
+				}
 
-					for (parameter in __paramBool)
-					{
-						if (parameter.__isUniform)
-						{
-							parameter.index = gl.getUniformLocation(shaderProgram, parameter.name);
-						}
-						else
-						{
-							parameter.index = gl.getAttribLocation(shaderProgram, parameter.name);
-						}
-					}
+				for (parameter in __paramFloat)
+				{
+					var uniform = program.__bgfxUniforms.get(parameter.name);
+					if (uniform == null) uniform = program.__bgfxUniforms.get(parameter.name + "_internal");
+					parameter.__bgfxUniform = uniform;
 
-					for (parameter in __paramFloat)
+					var attribIndex = program.__scc.getAttribIndex(parameter.name);
+					if (attribIndex >= 0)
 					{
-						if (parameter.__isUniform)
-						{
-							parameter.index = gl.getUniformLocation(shaderProgram, parameter.name);
-						}
-						else
-						{
-							parameter.index = gl.getAttribLocation(shaderProgram, parameter.name);
-						}
-					}
-
-					for (parameter in __paramInt)
-					{
-						if (parameter.__isUniform)
-						{
-							parameter.index = gl.getUniformLocation(shaderProgram, parameter.name);
-						}
-						else
-						{
-							parameter.index = gl.getAttribLocation(shaderProgram, parameter.name);
-						}
+						parameter.index = attribIndex;
+						var useArrayUniform = program.__bgfxUniforms.get(parameter.name + "_useArray");
+						if (useArrayUniform != null) parameter.__bgfxUseArrayUniform = useArrayUniform;
 					}
 				}
-				else if (__context.isBGFX)
+
+				for (parameter in __paramInt)
 				{
-					for (input in __inputBitmapData)
-					{
-						var sampler = program.__bgfxSamplers.get(input.name);
-						input.__bgfxSamplerID = (sampler != null && sampler.samplerID != null) ? sampler.samplerID : -1;
-					}
-
-					for (parameter in __paramBool)
-					{
-						var uniform = program.__bgfxUniforms.get(parameter.name);
-						if (uniform == null) uniform = program.__bgfxUniforms.get(parameter.name + "_internal");
-						parameter.__bgfxUniform = uniform;
-					}
-
-					for (parameter in __paramFloat)
-					{
-						var uniform = program.__bgfxUniforms.get(parameter.name);
-						if (uniform == null) uniform = program.__bgfxUniforms.get(parameter.name + "_internal");
-						parameter.__bgfxUniform = uniform;
-
-						var attribIndex = program.__scc.getAttribIndex(parameter.name);
-						if (attribIndex >= 0)
-						{
-							parameter.index = attribIndex;
-							var useArrayUniform = program.__bgfxUniforms.get(parameter.name + "_useArray");
-							if (useArrayUniform != null) parameter.__bgfxUseArrayUniform = useArrayUniform;
-						}
-					}
-
-					for (parameter in __paramInt)
-					{
-						var uniform = program.__bgfxUniforms.get(parameter.name);
-						if (uniform == null) uniform = program.__bgfxUniforms.get(parameter.name + "_internal");
-						parameter.__bgfxUniform = uniform;
-					}
+					var uniform = program.__bgfxUniforms.get(parameter.name);
+					if (uniform == null) uniform = program.__bgfxUniforms.get(parameter.name + "_internal");
+					parameter.__bgfxUniform = uniform;
 				}
 			}
 		}
-	}
-
-	@:noCompletion private function get_glProgram():GLProgram
-	{
-		return (program != null && __context != null && __context.isOpenGL) ? program.__shaderProgram : null;
 	}
 
 	@:noCompletion private function get_shaderProgram():Dynamic
@@ -1161,18 +761,9 @@ class Shader
 
 	@:noCompletion private function __updateGL():Void
 	{
-		var textureCount = 0;
-
 		for (input in __inputBitmapData)
 		{
-			if (__context.isBGFX)
-			{
-				if (input.__bgfxSamplerID >= 0) input.__updateGL(__context, input.__bgfxSamplerID);
-				continue;
-			}
-
-			input.__updateGL(__context, textureCount);
-			textureCount++;
+			if (input.__bgfxSamplerID >= 0) input.__updateGL(__context, input.__bgfxSamplerID);
 		}
 
 		for (parameter in __paramBool)
@@ -1193,7 +784,6 @@ class Shader
 
 	@:noCompletion private function __updateGLFromBuffer(shaderBuffer:ShaderBuffer, bufferOffset:Int):Void
 	{
-		var textureCount = 0;
 		var input:ShaderInput<BitmapData>;
 		var inputData:BitmapData;
 		var inputFilter:Context3DTextureFilter;
@@ -1210,51 +800,11 @@ class Shader
 
 			if (inputData == null && (input == __blendBitmap || input == __blendBitmapMerge)) inputData = input.input;
 
-			if (__context.isBGFX)
+			if (input.__bgfxSamplerID >= 0)
 			{
-				if (input.__bgfxSamplerID >= 0)
-				{
-					if (inputData != null) input.__updateGL(__context, input.__bgfxSamplerID, inputData, inputFilter, inputMipFilter, inputWrap);
-					else
-						__context.setTextureAt(input.__bgfxSamplerID, null);
-				}
-
-				continue;
-			}
-
-			if (inputData != null)
-			{
-				input.__updateGL(__context, textureCount, inputData, inputFilter, inputMipFilter, inputWrap);
-			}
-			else
-			{
-				__context.setTextureAt(textureCount, null);
-			}
-
-			textureCount++;
-		}
-
-		if (__context.isOpenGL)
-		{
-			var gl = __context.gl;
-
-			if (shaderBuffer.paramDataLength > 0)
-			{
-				if (shaderBuffer.paramDataBuffer == null)
-				{
-					shaderBuffer.paramDataBuffer = gl.createBuffer();
-				}
-
-				// Log.verbose ("bind param data buffer (length: " + shaderBuffer.paramData.length + ") (" + shaderBuffer.paramCount + ")");
-
-				__context.__bindGLArrayBuffer(shaderBuffer.paramDataBuffer);
-				gl.bufferData(gl.ARRAY_BUFFER, shaderBuffer.paramData, gl.DYNAMIC_DRAW);
-			}
-			else
-			{
-				// Log.verbose ("bind buffer null");
-
-				__context.__bindGLArrayBuffer(null);
+				if (inputData != null) input.__updateGL(__context, input.__bgfxSamplerID, inputData, inputFilter, inputMipFilter, inputWrap);
+				else
+					__context.setTextureAt(input.__bgfxSamplerID, null);
 			}
 		}
 
@@ -1370,149 +920,6 @@ class Shader
 		}
 	}
 
-	private function __initProcessing(glFragmentSource:String, glVertexSource:String)
-	{
-		var vertex = __buildSourcePrefix(false) + __buildGLSLHeader(glVersion, glVertexSource) + __processGLSL(glVertexSource, glVersion, false);
-		var fragment = __buildSourcePrefix(true) + __buildGLSLHeader(glVersion, glFragmentSource) + __processGLSL(glFragmentSource, glVersion, true);
-
-		var gl = __context.gl;
-		var id = vertex + fragment;
-		if (__context.__programs.exists(id))
-		{
-			program = __context.__programs.get(id);
-		}
-		else
-		{
-			program = __context.createProgram(GLSL);
-
-			if (Lib.current.stage.__uncaughtErrorEvents.__enabled)
-			{
-				try
-				{
-					program.__shaderProgram = __createGLProgram(vertex, fragment);
-				}
-				catch (e:Dynamic)
-				{
-					Lib.current.stage.__handleError(e);
-
-					program.__shaderProgram = null;
-				}
-			}
-			else
-			{
-				program.__shaderProgram = __createGLProgram(vertex, fragment);
-			}
-
-			__context.__programs.set(id, program);
-		}
-
-		if (program != null)
-		{
-			var glProgram:GLProgram = program.__shaderProgram;
-
-			for (input in __inputBitmapData)
-			{
-				if (input.__isUniform)
-				{
-					input.index = gl.getUniformLocation(glProgram, input.name);
-				}
-				else
-				{
-					input.index = gl.getAttribLocation(glProgram, input.name);
-				}
-			}
-
-			for (parameter in __paramBool)
-			{
-				if (parameter.__isUniform)
-				{
-					parameter.index = gl.getUniformLocation(glProgram, parameter.name);
-				}
-				else
-				{
-					parameter.index = gl.getAttribLocation(glProgram, parameter.name);
-				}
-			}
-
-			for (parameter in __paramFloat)
-			{
-				if (parameter.__isUniform)
-				{
-					parameter.index = gl.getUniformLocation(glProgram, parameter.name);
-				}
-				else
-				{
-					parameter.index = gl.getAttribLocation(glProgram, parameter.name);
-				}
-			}
-
-			for (parameter in __paramInt)
-			{
-				if (parameter.__isUniform)
-				{
-					parameter.index = gl.getUniformLocation(glProgram, parameter.name);
-				}
-				else
-				{
-					parameter.index = gl.getAttribLocation(glProgram, parameter.name);
-				}
-			}
-		}
-	}
-
-	private static function __buildGLSLHeader(glVersionFunc:String, source:String):String
-	{
-		var outFragColorKeyword:EReg = ~/\bout\s+vec4\s+openfl_FragColor\s*;\s*/g;
-		var glVersionClean:EReg = ~/\b(\d+)\s*(?:core|es|compatibility)\b/g;
-
-		switch (glVersionClean.replace(glVersionFunc, '$1'))
-		{
-			case "300", "310", "320", "330", "400", "410", "420", "430", "440", "450", "460":
-				if (outFragColorKeyword.match(source)) return "";
-				return "out vec4 openfl_FragColor;\n";
-			default:
-				return "";
-		}
-	}
-
-	private static function __processGLSL(source:String, glVersionFunc:String, isFragment:Bool)
-	{
-		if (glVersionFunc == "" || glVersionFunc == null) return __processGLSL(source, glVersion, isFragment);
-
-		var attributeKeyword:EReg = ~/\battribute\s+([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)/g;
-		var varyingKeyword:EReg = ~/\bvarying\s+(?:lowp|mediump|highp\s+)?([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)/g;
-		var texture2DKeyword:EReg = ~/\btexture2D\b/g;
-		var glFragColorKeyword:EReg = ~/\bgl_FragColor\b/g;
-		var glVersionClean:EReg = ~/\b(\d+)\s*(?:core|es|compatibility)\b/g;
-		var outFragColorKeyword:EReg = ~/\bout\s+vec4\s+openfl_FragColor\s*;\s*/g;
-
-		switch (glVersionClean.replace(glVersionFunc, '$1'))
-		{
-			case "300", "310", "320", "330", "400", "410", "420", "430", "440", "450", "460":
-				var result = source;
-
-				if (isFragment)
-				{
-					result = varyingKeyword.replace(result, "in $1 $2");
-				}
-				else
-				{
-					result = attributeKeyword.replace(result, "in $1 $2");
-					result = varyingKeyword.replace(result, "out $1 $2");
-				}
-
-				result = texture2DKeyword.replace(result, "texture");
-				result = glFragColorKeyword.replace(result, "openfl_FragColor");
-
-				return result;
-			default:
-				var result = source;
-
-				result = outFragColorKeyword.replace(result, "");
-				return result;
-		}
-	}
-
 	@:noCompletion private function thisHasField(name:String)
 	{
 		// Reflect.hasField(this, name) is REALLY expensive so we cache the result.
@@ -1559,55 +966,10 @@ class Shader
 		return __glFragmentSource;
 	}
 
+	// bgfx takes GLSL 1.20 and converts it for whichever renderer runs
 	@:noCompletion private static function get_glVersion():String
 	{
-		#if !macro
-		// There is no OpenGL context to ask when the window runs on bgfx.
-		var app = lime.app.Application.current;
-		if (app != null && app.window != null && app.window.context != null && app.window.context.type == BGFX)
-		{
-			return #if lime_opengles "100" #else "120" #end;
-		}
-
-		var str:String = lime.graphics.opengl.GL.getParameter(lime.graphics.opengl.GL.SHADING_LANGUAGE_VERSION);
-
-		#if lime_opengles
-		var glesReg:EReg = ~/GLSL\s+ES\s+(\d+)\.(\d+)/i;
-
-		if (glesReg.match(str))
-		{
-			var major:Int = Std.parseInt(glesReg.matched(1));
-			var minor:Int = Std.parseInt(glesReg.matched(2));
-			var num:Int = major * 100 + minor;
-
-			if (major <= 2)
-				return "100";
-
-			return num + " es";
-		}
-
-		return "100";
-		#else
-		var glReg:EReg = ~/(\d+)\.(\d+)/;
-
-		if (glReg.match(str))
-		{
-			var major:Int = Std.parseInt(glReg.matched(1));
-			var minorStr:String = glReg.matched(2);
-			var minor:Float = Std.parseFloat("0." + minorStr);
-			var num:Int = Std.int(Math.round(major * 100 + minor * 100));
-			return Std.string(num);
-		}
-
 		return "120";
-		#end
-		#else
-		#if lime_opengles
-		return "100";
-		#else
-		return "120";
-		#end
-		#end
 	}
 
 	@:noCompletion private function get_glVertexExtensions():Array<{name:String, behavior:String}>

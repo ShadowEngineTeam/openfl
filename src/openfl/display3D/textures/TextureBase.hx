@@ -7,15 +7,11 @@ import lime.graphics.RenderContext;
 import lime.graphics.bgfx.BGFXMemoryRef;
 import lime.graphics.bgfx.BGFXTexture;
 import lime.graphics.bgfx.BGFXTextureFormat;
-import lime.graphics.opengl.GLFramebuffer;
-import lime.graphics.opengl.GLRenderbuffer;
-import lime.graphics.opengl.GLTexture;
 import lime.utils.ArrayBufferView;
 import lime.utils.Log;
 import lime.utils.UInt8Array;
 import openfl.utils.ByteArray;
 import openfl.display.BitmapData;
-import openfl.display.OpenGLRenderer;
 import openfl.display._internal.SamplerState;
 import openfl.display3D.Context3DTextureFormat;
 import openfl.errors.Error;
@@ -39,10 +35,8 @@ class TextureBase extends EventDispatcher
 	@:noCompletion private static var __bgfxBlankTexture:UInt8Array;
 
 	@:noCompletion private var __context:Context3D;
-	@:noCompletion private var __glDepthRenderbuffer:GLRenderbuffer;
 	@:noCompletion private var __framebuffer:Dynamic;
 	@:noCompletion private var __depthTextureID:BGFXTexture;
-	@:noCompletion private var __glStencilRenderbuffer:GLRenderbuffer;
 	@:noCompletion private var __memoryWidth:Int = -1;
 	@:noCompletion private var __memoryHeight:Int = -1;
 	@:noCompletion private var __memoryFormat:Int = -1;
@@ -58,7 +52,6 @@ class TextureBase extends EventDispatcher
 	@:noCompletion private var __streamingLevels:Int;
 	@:noCompletion private var __textureContext:RenderContext;
 	@:noCompletion private var __textureID:Dynamic;
-	@:noCompletion private var __textureTarget:Int;
 	@:noCompletion private var __samplerStateFlags:Int;
 	@:noCompletion private var __textureFlags:Int64;
 
@@ -68,94 +61,47 @@ class TextureBase extends EventDispatcher
 
 		__context = context;
 
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+		__textureContext = __context.__context;
+
+		if (__supportsBGRA == null)
 		{
-			var bgfx = __context.bgfx;
-			__textureContext = __context.__context;
-
-			if (__supportsBGRA == null)
-			{
-				var bgraFormat = bgfx.getCaps().formats[BGFXTextureFormat.BGRA8];
-				if ((bgraFormat & bgfx.CAPS_FORMAT_TEXTURE_2D) != 0)
-				{
-					__supportsBGRA = true;
-					__textureFormat = BGFXTextureFormat.BGRA8;
-					__textureInternalFormat = BGFXTextureFormat.BGRA8;
-				}
-				else
-				{
-					__supportsBGRA = false;
-					__textureFormat = BGFXTextureFormat.RGBA8;
-					__textureInternalFormat = BGFXTextureFormat.RGBA8;
-				}
-			}
-
-			if (format == null)
-			{
-				__internalFormat = __textureInternalFormat;
-				__format = __textureFormat;
-			}
-			else
-			{
-				switch (format)
-				{
-					case RGB:
-						__internalFormat = BGFXTextureFormat.RGB8;
-						__format = BGFXTextureFormat.RGB8;
-					case BGRA:
-						__internalFormat = __textureInternalFormat;
-						__format = __textureFormat;
-					case RGBA:
-						__internalFormat = BGFXTextureFormat.RGBA8;
-						__format = BGFXTextureFormat.RGBA8;
-					case R:
-						__internalFormat = BGFXTextureFormat.R8;
-						__format = BGFXTextureFormat.R8;
-				}
-			}
-		}
-		else
-		{
-			var gl = __context.gl;
-
-			__textureID = gl.createTexture();
-			__textureContext = __context.__context;
-
-			if (OpenGLRenderer.__bgraExtension != null)
+			var bgraFormat = bgfx.getCaps().formats[BGFXTextureFormat.BGRA8];
+			if ((bgraFormat & bgfx.CAPS_FORMAT_TEXTURE_2D) != 0)
 			{
 				__supportsBGRA = true;
-				__textureFormat = OpenGLRenderer.__bgraExtension.BGRA_EXT;
-				__textureInternalFormat = OpenGLRenderer.__bgraAsInternalFormat ? OpenGLRenderer.__bgraExtension.BGRA_EXT : gl.RGBA;
+				__textureFormat = BGFXTextureFormat.BGRA8;
+				__textureInternalFormat = BGFXTextureFormat.BGRA8;
 			}
 			else
 			{
 				__supportsBGRA = false;
-				__textureFormat = gl.RGBA;
-				__textureInternalFormat = gl.RGBA;
+				__textureFormat = BGFXTextureFormat.RGBA8;
+				__textureInternalFormat = BGFXTextureFormat.RGBA8;
 			}
+		}
 
-			if (format == null)
+		if (format == null)
+		{
+			__internalFormat = __textureInternalFormat;
+			__format = __textureFormat;
+		}
+		else
+		{
+			switch (format)
 			{
-				__internalFormat = __textureInternalFormat;
-				__format = __textureFormat;
-			}
-			else
-			{
-				switch (format)
-				{
-					case RGB:
-						__internalFormat = gl.RGB;
-						__format = gl.RGB;
-					case BGRA:
-						__internalFormat = __textureInternalFormat;
-						__format = __textureFormat;
-					case RGBA:
-						__internalFormat = gl.RGBA;
-						__format = gl.RGBA;
-					case R:
-						__internalFormat = gl.R8;
-						__format = gl.RED;
-				}
+				case RGB:
+					__internalFormat = BGFXTextureFormat.RGB8;
+					__format = BGFXTextureFormat.RGB8;
+				case BGRA:
+					__internalFormat = __textureInternalFormat;
+					__format = __textureFormat;
+				case RGBA:
+					__internalFormat = BGFXTextureFormat.RGBA8;
+					__format = BGFXTextureFormat.RGBA8;
+				case R:
+					__internalFormat = BGFXTextureFormat.R8;
+					__format = BGFXTextureFormat.R8;
 			}
 		}
 	}
@@ -166,47 +112,14 @@ class TextureBase extends EventDispatcher
 	**/
 	public function dispose():Void
 	{
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+
+		__destroyBGFXFramebuffer();
+
+		if (__textureID != null)
 		{
-			var bgfx = __context.bgfx;
-
-			__destroyBGFXFramebuffer();
-
-			if (__textureID != null)
-			{
-				bgfx.destroyTexture(__textureID);
-				__textureID = null;
-			}
-		}
-		else
-		{
-			var gl = __context.gl;
-
-			if (__textureID != null)
-			{
-				// Deleting unbinds the texture from every unit, so drop it from the bind cache too.
-				__context.__invalidateGLTexture2D(__textureID);
-				gl.deleteTexture(__textureID);
-				__textureID = null;
-			}
-
-			if (__framebuffer != null)
-			{
-				gl.deleteFramebuffer(__framebuffer);
-				__framebuffer = null;
-			}
-
-			if (__glDepthRenderbuffer != null)
-			{
-				gl.deleteRenderbuffer(__glDepthRenderbuffer);
-				__glDepthRenderbuffer = null;
-			}
-
-			if (__glStencilRenderbuffer != null)
-			{
-				gl.deleteRenderbuffer(__glStencilRenderbuffer);
-				__glStencilRenderbuffer = null;
-			}
+			bgfx.destroyTexture(__textureID);
+			__textureID = null;
 		}
 	}
 
@@ -229,106 +142,42 @@ class TextureBase extends EventDispatcher
 
 	@:noCompletion private function __getFramebuffer(enableDepthAndStencil:Bool, antiAlias:Int, surfaceSelector:Int):Dynamic
 	{
-		if (__context.isBGFX)
-		{
-			var bgfx = __context.bgfx;
+		var bgfx = __context.bgfx;
 
-			if (__framebuffer != null && enableDepthAndStencil && __depthTextureID == null) __destroyBGFXFramebuffer();
-
-			if (__framebuffer == null)
-			{
-				if (__textureID == null || __textureFlags & bgfx.TEXTURE_RT == 0)
-				{
-					if (__textureID != null)
-					{
-						bgfx.destroyTexture(__textureID);
-						__textureID = null;
-					}
-
-					__textureFlags = bgfx.TEXTURE_RT | bgfx.TEXTURE_BLIT_DST;
-
-					__textureID = bgfx.createTexture2D(__width, __height, false, 1, __internalFormat, __textureFlags,
-						__createBlankTexture(__width, __height, __internalFormat));
-				}
-
-				if (__textureID == null)
-				{
-					Log.warn('Failed to create a ${__width}x${__height} render texture');
-					return null;
-				}
-
-				var textures:Array<BGFXTexture> = [__textureID];
-
-				if (enableDepthAndStencil)
-				{
-					__depthTextureID = bgfx.createTexture2D(__width, __height, false, 1, __context.__bgfxDepthFormat, bgfx.TEXTURE_RT_WRITE_ONLY);
-					if (__depthTextureID != null) textures.push(__depthTextureID);
-				}
-
-				__framebuffer = bgfx.createFrameBufferFromTextures(textures, false);
-				if (__framebuffer == null) Log.warn('Failed to create a ${__width}x${__height} frame buffer');
-			}
-
-			return __framebuffer;
-		}
-
-		var gl = __context.gl;
+		if (__framebuffer != null && enableDepthAndStencil && __depthTextureID == null) __destroyBGFXFramebuffer();
 
 		if (__framebuffer == null)
 		{
-			__framebuffer = gl.createFramebuffer();
-			__context.__bindGLFramebuffer(__framebuffer);
-			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, __textureID, 0);
-
-			if (__context.enableErrorChecking)
+			if (__textureID == null || __textureFlags & bgfx.TEXTURE_RT == 0)
 			{
-				var code = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-
-				if (code != gl.FRAMEBUFFER_COMPLETE)
+				if (__textureID != null)
 				{
-					Log.warn('Error: Context3D.setRenderToTexture status:${code} width:${__width} height:${__height}');
+					bgfx.destroyTexture(__textureID);
+					__textureID = null;
 				}
+
+				__textureFlags = bgfx.TEXTURE_RT | bgfx.TEXTURE_BLIT_DST;
+
+				__textureID = bgfx.createTexture2D(__width, __height, false, 1, __internalFormat, __textureFlags,
+					__createBlankTexture(__width, __height, __internalFormat));
 			}
-		}
 
-		if (enableDepthAndStencil && __glDepthRenderbuffer == null)
-		{
-			__context.__bindGLFramebuffer(__framebuffer);
-
-			if (__context.__glDepthStencilFormat != 0)
+			if (__textureID == null)
 			{
-				__glDepthRenderbuffer = gl.createRenderbuffer();
-				__glStencilRenderbuffer = __glDepthRenderbuffer;
-
-				gl.bindRenderbuffer(gl.RENDERBUFFER, __glDepthRenderbuffer);
-				gl.renderbufferStorage(gl.RENDERBUFFER, __context.__glDepthStencilFormat, __width, __height);
-				gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, __glDepthRenderbuffer);
+				Log.warn('Failed to create a ${__width}x${__height} render texture');
+				return null;
 			}
-			else
+
+			var textures:Array<BGFXTexture> = [__textureID];
+
+			if (enableDepthAndStencil)
 			{
-				__glDepthRenderbuffer = gl.createRenderbuffer();
-				__glStencilRenderbuffer = gl.createRenderbuffer();
-
-				gl.bindRenderbuffer(gl.RENDERBUFFER, __glDepthRenderbuffer);
-				gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, __width, __height);
-				gl.bindRenderbuffer(gl.RENDERBUFFER, __glStencilRenderbuffer);
-				gl.renderbufferStorage(gl.RENDERBUFFER, gl.STENCIL_INDEX8, __width, __height);
-
-				gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, __glDepthRenderbuffer);
-				gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, __glStencilRenderbuffer);
+				__depthTextureID = bgfx.createTexture2D(__width, __height, false, 1, __context.__bgfxDepthFormat, bgfx.TEXTURE_RT_WRITE_ONLY);
+				if (__depthTextureID != null) textures.push(__depthTextureID);
 			}
 
-			if (__context.enableErrorChecking)
-			{
-				var code = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-
-				if (code != gl.FRAMEBUFFER_COMPLETE)
-				{
-					Log.warn('Error: Context3D.setRenderToTexture status:${code} width:${__width} height:${__height}');
-				}
-			}
-
-			gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+			__framebuffer = bgfx.createFrameBufferFromTextures(textures, false);
+			if (__framebuffer == null) Log.warn('Failed to create a ${__width}x${__height} frame buffer');
 		}
 
 		return __framebuffer;
@@ -343,24 +192,13 @@ class TextureBase extends EventDispatcher
 			return null;
 		}
 
-		if (__context.isBGFX)
-		{
-			if (#if openfl_power_of_two !image.powerOfTwo || #end (!image.premultiplied && image.transparent))
-			{
-				image = image.clone();
-				image.premultiplied = true;
-				#if openfl_power_of_two
-				image.powerOfTwo = true;
-				#end
-			}
-
-			return image;
-		}
-
-		if (!image.premultiplied && image.transparent)
+		if (#if openfl_power_of_two !image.powerOfTwo || #end (!image.premultiplied && image.transparent))
 		{
 			image = image.clone();
 			image.premultiplied = true;
+			#if openfl_power_of_two
+			image.powerOfTwo = true;
+			#end
 		}
 
 		return image;
@@ -375,112 +213,33 @@ class TextureBase extends EventDispatcher
 	{
 		if (!state.equals(__samplerState))
 		{
-			if (__context.isBGFX)
+			var bgfx = __context.bgfx;
+			__samplerStateFlags = 0;
+
+			switch (state.wrap)
 			{
-				var bgfx = __context.bgfx;
-				__samplerStateFlags = 0;
-
-				switch (state.wrap)
-				{
-					case CLAMP:
-						__samplerStateFlags |= bgfx.SAMPLER_U_CLAMP | bgfx.SAMPLER_V_CLAMP;
-					case CLAMP_U_REPEAT_V:
-						__samplerStateFlags |= bgfx.SAMPLER_U_CLAMP;
-					case REPEAT_U_CLAMP_V:
-						__samplerStateFlags |= bgfx.SAMPLER_V_CLAMP;
-					case REPEAT: // nothing
-				}
-
-				if (state.filter == NEAREST) __samplerStateFlags |= bgfx.SAMPLER_MAG_POINT | bgfx.SAMPLER_MIN_POINT;
-
-				switch (state.mipfilter)
-				{
-					case MIPNEAREST:
-						__samplerStateFlags |= bgfx.SAMPLER_MIP_POINT;
-					case MIPLINEAR, MIPNONE: // nothin
-				}
-
-				if (__samplerState == null) __samplerState = state.clone();
-				__samplerState.copyFrom(state);
-
-				return true;
+				case CLAMP:
+					__samplerStateFlags |= bgfx.SAMPLER_U_CLAMP | bgfx.SAMPLER_V_CLAMP;
+				case CLAMP_U_REPEAT_V:
+					__samplerStateFlags |= bgfx.SAMPLER_U_CLAMP;
+				case REPEAT_U_CLAMP_V:
+					__samplerStateFlags |= bgfx.SAMPLER_V_CLAMP;
+				case REPEAT: // nothing
 			}
-			else if (__context.isOpenGL)
+
+			if (state.filter == NEAREST) __samplerStateFlags |= bgfx.SAMPLER_MAG_POINT | bgfx.SAMPLER_MIN_POINT;
+
+			switch (state.mipfilter)
 			{
-				var gl = __context.gl;
-
-				if (__textureTarget == __context.gl.TEXTURE_CUBE_MAP) __context.__bindGLTextureCubeMap(__textureID);
-				else
-				{
-					__context.__bindGLTexture2D(__textureID);
-					if (state.mipfilter != MIPNONE)
-					{
-						gl.generateMipmap(__textureTarget);
-						state.mipmapGenerated = true;
-					}
-				}
-
-				var wrapModeS = 0, wrapModeT = 0;
-
-				switch (state.wrap)
-				{
-					case CLAMP:
-						wrapModeS = gl.CLAMP_TO_EDGE;
-						wrapModeT = gl.CLAMP_TO_EDGE;
-					case CLAMP_U_REPEAT_V:
-						wrapModeS = gl.CLAMP_TO_EDGE;
-						wrapModeT = gl.REPEAT;
-					case REPEAT:
-						wrapModeS = gl.REPEAT;
-						wrapModeT = gl.REPEAT;
-					case REPEAT_U_CLAMP_V:
-						wrapModeS = gl.REPEAT;
-						wrapModeT = gl.CLAMP_TO_EDGE;
-					default:
-						throw new Error("wrap bad enum");
-				}
-
-				var magFilter = 0, minFilter = 0;
-
-				switch (state.filter)
-				{
-					case NEAREST:
-						magFilter = gl.NEAREST;
-					default:
-						magFilter = gl.LINEAR;
-				}
-
-				switch (state.mipfilter)
-				{
-					case MIPLINEAR:
-						minFilter = state.filter == NEAREST ? gl.NEAREST_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_LINEAR;
-					case MIPNEAREST:
-						minFilter = state.filter == NEAREST ? gl.NEAREST_MIPMAP_NEAREST : gl.LINEAR_MIPMAP_NEAREST;
-					case MIPNONE:
-						minFilter = state.filter == NEAREST ? gl.NEAREST : gl.LINEAR;
-					default:
-						throw new Error("mipfiter bad enum");
-				}
-
-				gl.texParameteri(__textureTarget, gl.TEXTURE_MIN_FILTER, minFilter);
-				gl.texParameteri(__textureTarget, gl.TEXTURE_MAG_FILTER, magFilter);
-				gl.texParameteri(__textureTarget, gl.TEXTURE_WRAP_S, wrapModeS);
-				gl.texParameteri(__textureTarget, gl.TEXTURE_WRAP_T, wrapModeT);
-
-				if (__context.__context.type == OPENGL)
-				{
-					gl.texParameterf(__textureTarget, 0x8501, state.lodBias); // GL_TEXTURE_LOD_BIAS
-				}
-
-				if (__samplerState == null)
-				{
-					__samplerState = state.clone();
-				}
-
-				__samplerState.copyFrom(state);
-
-				return true;
+				case MIPNEAREST:
+					__samplerStateFlags |= bgfx.SAMPLER_MIP_POINT;
+				case MIPLINEAR, MIPNONE: // nothin
 			}
+
+			if (__samplerState == null) __samplerState = state.clone();
+			__samplerState.copyFrom(state);
+
+			return true;
 		}
 
 		return false;
@@ -497,7 +256,7 @@ class TextureBase extends EventDispatcher
 
 	@:noCompletion private function __decodeBlocksToImage(data:ByteArray, offset:Int, size:Int, format:BGFXTextureFormat):Image
 	{
-		if (!__context.isBGFX || data == null || __width <= 0 || __height <= 0 || offset + size > data.length) return null;
+		if (data == null || __width <= 0 || __height <= 0 || offset + size > data.length) return null;
 
 		var pixels = new UInt8Array(__width * __height * 4);
 		var bytes:haxe.io.Bytes = cast data;
@@ -510,142 +269,65 @@ class TextureBase extends EventDispatcher
 
 	@:noCompletion private function __uploadFromImage(image:Image):Void
 	{
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+		var format:Int;
+
+		// TODO: find an alternative for this?
+		if (this is openfl.display3D.textures.CubeTexture) return;
+
+		if (image.buffer.bitsPerPixel == 1) format = BGFXTextureFormat.R8;
+		else
 		{
-			var bgfx = __context.bgfx;
-			var format:Int;
-
-			// TODO: find an alternative for this?
-			if (this is openfl.display3D.textures.CubeTexture) return;
-
-			if (image.buffer.bitsPerPixel == 1) format = BGFXTextureFormat.R8;
-			else
+			// Converts a copy, Cairo keeps drawing into the image's own buffer in BGRA
+			if (image.buffer.format != RGBA32 && (image.buffer.format != BGRA32 || __supportsBGRA != true))
 			{
-				// Converts a copy, Cairo keeps drawing into the image's own buffer in BGRA
-				if (image.buffer.format != RGBA32 && (image.buffer.format != BGRA32 || __supportsBGRA != true))
-				{
-					image = image.clone();
-					image.format = RGBA32;
-				}
-
-				format = image.buffer.format == RGBA32 ? BGFXTextureFormat.RGBA8 : BGFXTextureFormat.BGRA8;
+				image = image.clone();
+				image.format = RGBA32;
 			}
 
-			var flags:Int64 = Int64.make(0, 0);
-			if (__optimizeForRenderToTexture)
-			{
-				flags |= bgfx.TEXTURE_RT;
-			}
-
-			if (__textureID != null && flags != __textureFlags)
-			{
-				__destroyBGFXFramebuffer();
-				bgfx.destroyTexture(__textureID);
-				__textureID = null;
-			}
-
-			__textureFlags = flags;
-			__uploadTexture2D(0, image.buffer.width, image.buffer.height, format, format, image.buffer.data);
-
-			__memoryUsage = image.data.byteLength;
+			format = image.buffer.format == RGBA32 ? BGFXTextureFormat.RGBA8 : BGFXTextureFormat.BGRA8;
 		}
-		else if (__context.isOpenGL)
+
+		var flags:Int64 = Int64.make(0, 0);
+		if (__optimizeForRenderToTexture)
 		{
-			var gl = __context.gl;
-
-			if (__textureTarget != gl.TEXTURE_2D)
-			{
-				return;
-			}
-
-			var internalFormat:Int;
-			var format:Int;
-
-			// R8 needs GL 3.0+, the alpha swizzle needs 3.3+ (core profiles have no GL_ALPHA textures).
-			var useRedAsAlpha = image.buffer.bitsPerPixel == 1
-				&& __context.__context.type == OPENGL
-				&& Std.parseFloat(__context.__context.version) >= 3.3;
-
-			if (image.buffer.bitsPerPixel == 1)
-			{
-				if (useRedAsAlpha)
-				{
-					// GL_ALPHA textures don't exist in core profiles; use R8 and swizzle red into alpha.
-					internalFormat = gl.R8;
-					format = gl.RED;
-				}
-				else
-				{
-					internalFormat = gl.ALPHA;
-					format = gl.ALPHA;
-				}
-			}
-			else
-			{
-				internalFormat = __limeBufferFormatToGLInternalFormat(image.buffer.format);
-				format = __limeBufferFormatToGLFormat(image.buffer.format);
-			}
-
-			__context.__bindGLTexture2D(__textureID);
-
-			__uploadTexture2D(__textureTarget, image.buffer.width, image.buffer.height, internalFormat, format, image.data);
-
-			if (useRedAsAlpha)
-			{
-				gl.texParameteri(gl.TEXTURE_2D, 0x8E45, gl.RED); // TEXTURE_SWIZZLE_A
-			}
-
-			__context.__bindGLTexture2D(null);
-
-			__memoryUsage = image.data.byteLength;
+			flags |= bgfx.TEXTURE_RT;
 		}
+
+		if (__textureID != null && flags != __textureFlags)
+		{
+			__destroyBGFXFramebuffer();
+			bgfx.destroyTexture(__textureID);
+			__textureID = null;
+		}
+
+		__textureFlags = flags;
+		__uploadTexture2D(0, image.buffer.width, image.buffer.height, format, format, image.buffer.data);
+
+		__memoryUsage = image.data.byteLength;
 	}
 
 	@:noCompletion private function __uploadTexture2D(target:Int, width:Int, height:Int, internalFormat:Int, format:Int, data:ArrayBufferView):Void
 	{
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+
+		if (__memoryWidth == width
+			&& __memoryHeight == height
+			&& __memoryFormat == format
+			&& __memoryInternalFormat == internalFormat
+			&& __textureID != null)
 		{
-			var bgfx = __context.bgfx;
-
-			if (__memoryWidth == width
-				&& __memoryHeight == height
-				&& __memoryFormat == format
-				&& __memoryInternalFormat == internalFormat
-				&& __textureID != null)
-			{
-				bgfx.updateTexture2D(__textureID, 0, 0, 0, 0, width, height, bgfx.copy(data));
-			}
-			else
-			{
-				__textureID = bgfx.createTexture2D(width, height, false, 1, format, __textureFlags,
-					data != null ? bgfx.copy(data) : (__textureFlags & bgfx.TEXTURE_RT != 0 ? __createBlankTexture(width, height, format) : null));
-
-				__memoryWidth = width;
-				__memoryHeight = height;
-				__memoryFormat = format;
-				__memoryInternalFormat = internalFormat;
-			}
+			bgfx.updateTexture2D(__textureID, 0, 0, 0, 0, width, height, bgfx.copy(data));
 		}
-		else if (__context.isOpenGL)
+		else
 		{
-			var gl = __context.gl;
+			__textureID = bgfx.createTexture2D(width, height, false, 1, format, __textureFlags,
+				data != null ? bgfx.copy(data) : (__textureFlags & bgfx.TEXTURE_RT != 0 ? __createBlankTexture(width, height, format) : null));
 
-			if (__memoryWidth == width
-				&& __memoryHeight == height
-				&& __memoryFormat == format
-				&& __memoryInternalFormat == internalFormat)
-			{
-				gl.texSubImage2D(target, 0, 0, 0, width, height, format, gl.UNSIGNED_BYTE, data);
-			}
-			else
-			{
-				gl.texImage2D(target, 0, internalFormat, width, height, 0, format, gl.UNSIGNED_BYTE, data);
-
-				__memoryWidth = width;
-				__memoryHeight = height;
-				__memoryFormat = format;
-				__memoryInternalFormat = internalFormat;
-			}
+			__memoryWidth = width;
+			__memoryHeight = height;
+			__memoryFormat = format;
+			__memoryInternalFormat = internalFormat;
 		}
 	}
 
@@ -659,15 +341,5 @@ class TextureBase extends EventDispatcher
 			|| __bgfxBlankTexture.length < info.storageSize) __bgfxBlankTexture = new UInt8Array(info.storageSize);
 
 		return bgfx.copy(__bgfxBlankTexture, info.storageSize);
-	}
-
-	@:noCompletion private function __limeBufferFormatToGLFormat(pixelFormat:lime.graphics.PixelFormat):Int
-	{
-		return pixelFormat == RGBA32 ? __context.gl.RGBA : __format;
-	}
-
-	@:noCompletion private function __limeBufferFormatToGLInternalFormat(pixelFormat:lime.graphics.PixelFormat):Int
-	{
-		return pixelFormat == RGBA32 ? __context.gl.RGBA : __internalFormat;
 	}
 }

@@ -1047,7 +1047,7 @@ class Stage extends DisplayObjectContainer implements IModule
 
 		switch (window.context.type)
 		{
-			case OPENGL, OPENGLES, BGFX:
+			case BGFX:
 				#if !disable_cffi
 				context3D = new Context3D(this);
 				#if openfl_dpi_aware

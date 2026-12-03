@@ -5,9 +5,6 @@ import openfl.Vector;
 import openfl.display.BitmapData;
 import openfl.display.Shader;
 import openfl.display.Stage3D;
-import openfl.display3D._internal.GLBuffer;
-import openfl.display3D._internal.GLFramebuffer;
-import openfl.display3D._internal.GLTexture;
 import openfl.display3D.textures.ASTCTexture;
 import openfl.display3D.textures.BCTexture;
 import openfl.display3D.textures.CubeTexture;
@@ -22,11 +19,9 @@ import openfl.utils.ByteArray;
 
 interface IContext3D
 {
-	public var gl:#if lime openfl.display3D.OpenFLRenderContext #else Dynamic #end;
 	public var bgfx:BGFXRenderContext;
 	public var totalGPUMemory(get, never):Float;
 
-	private var __glDepthStencilFormat(get, never):Int;
 	private var __bgfxDepthFormat(get, never):Int;
 	private var __maxTextureMaxAnisotropy:Float;
 	private var __textureMaxAnisotropy:Int;
@@ -91,12 +86,6 @@ interface IContext3D
 	private function __setGLBlend(enable:Bool):Void;
 	private function __setGLBlendEquation(value:Int):Void;
 	private function __setGLScissorTest(enable:Bool):Void;
-	private function __bindGLTexture2D(texture:GLTexture):Void;
-	private function __invalidateGLTexture2D(texture:GLTexture):Void;
-	private function __bindGLTextureCubeMap(texture:GLTexture):Void;
-	private function __bindGLArrayBuffer(buffer:GLBuffer):Void;
-	private function __bindGLElementArrayBuffer(buffer:GLBuffer):Void;
-	private function __bindGLFramebuffer(framebuffer:GLFramebuffer):Void;
 	private function __copyRenderTarget(target:TextureBase, width:Int, height:Int):Bool;
 	private function __copyBackBuffer(target:TextureBase, width:Int, height:Int):Bool;
 }

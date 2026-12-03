@@ -26,8 +26,6 @@ class BGFXRenderer implements IContext3DRenderer
 	@:noCompletion private function new(parent:Context3DRenderer)
 	{
 		this.parent = parent;
-		parent.gl = null;
-		parent.__gl = null;
 
 		if (Graphics.maxTextureWidth == null)
 		{
@@ -36,7 +34,6 @@ class BGFXRenderer implements IContext3DRenderer
 
 		if (Context3DRenderer.__sRGBWriteControlSupported == null) Context3DRenderer.__sRGBWriteControlSupported = false;
 		if (Context3DRenderer.__blendMinMaxSupported == null) Context3DRenderer.__blendMinMaxSupported = true;
-		if (Context3DRenderer.__standardDerivativesSupported == null) Context3DRenderer.__standardDerivativesSupported = false;
 
 		parent.__type = BGFX;
 	}

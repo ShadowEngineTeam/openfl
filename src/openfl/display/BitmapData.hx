@@ -8,8 +8,6 @@ import lime.graphics.RenderContext;
 import lime.graphics.cairo.Cairo;
 import lime.graphics.cairo.CairoImageSurface;
 import lime.graphics.cairo.CairoSurface;
-import lime.graphics.opengl.GLFramebuffer;
-import lime.graphics.opengl.GLRenderbuffer;
 import lime.math.ARGB;
 import lime.math.Vector2;
 import lime.utils.Float32Array;
@@ -108,7 +106,6 @@ import openfl.display._internal.stats.DrawCallContext;
 	@see `openfl.display.Graphics.beginBitmapFill()`
 	@see `openfl.display.Graphics.lineBitmapStyle()`
 **/
-@:access(lime.graphics.opengl.GL)
 @:access(lime.graphics.Image)
 @:access(lime.graphics.ImageBuffer)
 @:access(lime.math.Rectangle)
@@ -203,8 +200,6 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private var __blendMode:BlendMode;
 	@:noCompletion private var __drawableType:IBitmapDrawableType;
 	@:noCompletion private var __extraBufferFormats:Array<Context3DTextureFormat>;
-	@:noCompletion private var __framebuffer:GLFramebuffer;
-	@:noCompletion private var __framebufferContext:RenderContext;
 	@:noCompletion private var __indexBuffer:IndexBuffer3D;
 	@:noCompletion private var __indexBufferContext:RenderContext;
 	@:noCompletion private var __indexBufferData:UInt16Array;
@@ -215,7 +210,6 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private var __renderable:Bool;
 	@:noCompletion private var __renderTransform:Matrix;
 	@:noCompletion private var __scrollRect:Rectangle;
-	@:noCompletion private var __stencilBuffer:GLRenderbuffer;
 	@:noCompletion private var __surface:CairoSurface;
 	#if lime_cairo
 	// Cached software-render context for draw(), plus the surface it was built against so it can be
@@ -428,8 +422,6 @@ class BitmapData implements IBitmapDrawable
 			bitmapData.__textureHeight = __textureHeight;
 			bitmapData.rect.copyFrom(rect);
 
-			bitmapData.__framebuffer = __framebuffer;
-			bitmapData.__framebufferContext = __framebufferContext;
 			bitmapData.__texture = __texture;
 			bitmapData.__textureContext = __textureContext;
 			bitmapData.__textureShared = __textureShared;
@@ -747,8 +739,6 @@ class BitmapData implements IBitmapDrawable
 		#end
 
 		__vertexBuffer = null;
-		__framebuffer = null;
-		__framebufferContext = null;
 
 		if (__texture != null && !__textureShared)
 		{
@@ -1414,8 +1404,6 @@ class BitmapData implements IBitmapDrawable
 	**/
 	@:dox(hide) public function getIndexBuffer(context:Context3D, scale9Grid:Rectangle = null):IndexBuffer3D
 	{
-		var gl = context.gl;
-
 		if (__indexBuffer == null
 			|| __indexBufferContext != context.__context
 			|| (scale9Grid != null && __indexBufferGrid == null)
@@ -1624,8 +1612,6 @@ class BitmapData implements IBitmapDrawable
 	**/
 	@:dox(hide) public function getVertexBuffer(context:Context3D, scale9Grid:Rectangle = null, targetObject:DisplayObject = null):VertexBuffer3D
 	{
-		var gl = context.gl;
-
 		// TODO: Support for UVs other than scale-9 grid?
 		// TODO: Better way of handling object transform?
 
@@ -2168,11 +2154,11 @@ class BitmapData implements IBitmapDrawable
 			if (__extraBufferFormats != null && __extraBufferFormats.length > 0)
 			{
 				__texture = context.createMultiBufferTexture(width, height,
-					[(image != null ? image.format == RGBA32 : context.isBGFX) ? RGBA : BGRA].concat(__extraBufferFormats));
+					[(image == null || image.format == RGBA32) ? RGBA : BGRA].concat(__extraBufferFormats));
 			}
 			else
 			{
-				__texture = context.createRectangleTexture(width, height, (image != null ? image.format == RGBA32 : context.isBGFX) ? RGBA : BGRA, isRenderTarget);
+				__texture = context.createRectangleTexture(width, height, (image == null || image.format == RGBA32) ? RGBA : BGRA, isRenderTarget);
 			}
 
 			// context.__bindGLTexture2D (__texture);
@@ -3055,7 +3041,7 @@ class BitmapData implements IBitmapDrawable
 		if (__texture == null || width <= 0 || height <= 0) return null;
 
 		var context = __texture.__context;
-		if (context == null || !context.isBGFX) return null;
+		if (context == null) return null;
 
 		var copy = context.createRectangleTexture(__textureWidth, __textureHeight, (image == null || image.format == RGBA32) ? RGBA : BGRA, true);
 		copy.__getFramebuffer(false, 0, 0);
@@ -3228,8 +3214,6 @@ class BitmapData implements IBitmapDrawable
 
 		if (buffer != null && (width != __uvRect.width || height != __uvRect.height || x != __uvRect.x || y != __uvRect.y))
 		{
-			var gl = context.gl;
-
 			if (__uvRect == null) __uvRect = new Rectangle();
 			__uvRect.setTo(x, y, width, height);
 

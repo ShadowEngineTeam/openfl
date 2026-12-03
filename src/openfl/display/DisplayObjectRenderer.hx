@@ -66,7 +66,7 @@ class DisplayObjectRenderer extends EventDispatcher
 
 	@:noCompletion private static inline function __isHardwareType(type:RenderContextType):Bool
 	{
-		return type == OPENGL || type == BGFX;
+		return type == BGFX;
 	}
 
 	@:noCompletion private inline function __isHardware():Bool
@@ -122,14 +122,14 @@ class DisplayObjectRenderer extends EventDispatcher
 
 			switch (renderer.__type)
 			{
-				case OPENGL, BGFX:
+				case BGFX:
 					if (!renderer.__cleared) renderer.__clear();
 
 					var renderer:Context3DRenderer = cast renderer;
 					renderer.setShader(displayObject.__worldShader);
 					renderer.__context3D.__flush();
 
-					displayObject.__customRenderEvent.type = renderer.__type == OPENGL ? RenderEvent.RENDER_OPENGL : RenderEvent.RENDER_BGFX;
+					displayObject.__customRenderEvent.type = RenderEvent.RENDER_BGFX;
 
 				case CAIRO:
 					displayObject.__customRenderEvent.type = RenderEvent.RENDER_CAIRO;

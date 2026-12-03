@@ -23,9 +23,6 @@ import openfl.display._internal.SamplerState;
 import openfl.display3D.Context3D;
 import openfl.display3D.Program3D.BGFXUniformCache;
 import openfl.display3D._internal.Context3DState;
-import openfl.display3D._internal.GLBuffer;
-import openfl.display3D._internal.GLFramebuffer;
-import openfl.display3D._internal.GLTexture;
 import openfl.display3D.textures.ASTCTexture;
 import openfl.display3D.textures.BCTexture;
 import openfl.display3D.textures.CubeTexture;
@@ -82,7 +79,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private static var __supportedDepth:Null<BGFXTextureFormat>;
 
 	@:noCompletion public var bgfx:BGFXRenderContext;
-	@:noCompletion public var gl:#if lime openfl.display3D.OpenFLRenderContext #else Dynamic #end;
 
 	@:noCompletion private var __maxTextureMaxAnisotropy:Float = 0;
 	@:noCompletion private var __textureMaxAnisotropy:Int = 0;
@@ -170,9 +166,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		parent.profile = STANDARD;
 
 		bgfx = parent.__context.bgfx;
-		gl = null;
 		parent.__bgfx = bgfx;
-		parent.__gl = null;
 
 		parent.__vertexConstants = new Float32Array(4 * 128);
 		parent.__fragmentConstants = new Float32Array(4 * 128);
@@ -476,11 +470,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			__drawViewRect.setTo(0, 0, width, height);
 		}
 	}
-
-	@:noCompletion private var __glDepthStencilFormat(get, never):Int;
-
-	@:noCompletion private inline function get___glDepthStencilFormat():Int
-		return 0;
 
 	@:noCompletion private var __bgfxDepthFormat(get, never):Int;
 
@@ -890,19 +879,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 	public function setProgramConstantsFromMatrix(programType:Context3DProgramType, firstRegister:Int, matrix:Matrix3D, transposedMatrix:Bool = false):Void
 	{
-		if (parent.__state.program != null && parent.__state.program.__format == GLSL)
-		{
-			__flushProgram();
-
-			// TODO: Cache value, prevent need to copy
-			var data = new Float32Array(16);
-			for (i in 0...16)
-			{
-				data[i] = matrix.rawData[i];
-			}
-
-			gl.uniformMatrix4fv(cast firstRegister, transposedMatrix, data);
-		}
+		if (parent.__state.program != null && parent.__state.program.__format == GLSL) {}
 		else
 		{
 			var isVertex = (programType == VERTEX);
@@ -1365,42 +1342,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			default:
 				throw new IllegalOperationError();
 		}
-	}
-
-	@:noCompletion private function __bindGLArrayBuffer(buffer:GLBuffer):Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
-	@:noCompletion private function __bindGLElementArrayBuffer(buffer:GLBuffer):Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
-	@:noCompletion private function __bindGLFramebuffer(framebuffer:GLFramebuffer):Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
-	@:noCompletion private function __bindGLTexture2D(texture:GLTexture):Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
-	@:noCompletion private function __invalidateGLTexture2D(texture:GLTexture):Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
-	@:noCompletion private function __bindGLTextureCubeMap(texture:GLTexture):Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
 	}
 
 	@:noCompletion private function __dispose():Void

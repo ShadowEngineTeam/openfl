@@ -1,6 +1,5 @@
 package openfl.display._internal;
 
-import lime.graphics.opengl.GLBuffer;
 import lime.utils.Float32Array;
 import openfl.display.BitmapData;
 import openfl.display.GraphicsShader;
@@ -49,7 +48,6 @@ class ShaderBuffer
 	public var paramBoolCount:Int;
 	public var paramCount:Int;
 	public var paramData:Float32Array;
-	public var paramDataBuffer:GLBuffer;
 	public var paramDataLength:Int;
 	public var paramFloatCount:Int;
 	public var paramIntCount:Int;

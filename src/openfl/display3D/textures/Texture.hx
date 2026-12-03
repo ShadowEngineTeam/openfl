@@ -35,13 +35,6 @@ import openfl.utils.ByteArray;
 		__optimizeForRenderToTexture = optimizeForRenderToTexture;
 		__streamingLevels = streamingLevels;
 
-		if (!__context.isBGFX)
-		{
-			__textureTarget = __context.gl.TEXTURE_2D;
-
-			uploadFromTypedArray(null);
-		}
-
 		__memoryUsage = 0;
 
 		if (optimizeForRenderToTexture) __getFramebuffer(false, 0, 0);
@@ -167,32 +160,21 @@ import openfl.utils.ByteArray;
 	**/
 	public function uploadFromTypedArray(data:ArrayBufferView, miplevel:UInt = 0):Void
 	{
-		if (__context.isBGFX)
+		var bgfx = __context.bgfx;
+		var flags:Int64 = Int64.make(0, 0);
+		if (__optimizeForRenderToTexture)
 		{
-			var bgfx = __context.bgfx;
-			var flags:Int64 = Int64.make(0, 0);
-			if (__optimizeForRenderToTexture)
-			{
-				flags |= bgfx.TEXTURE_RT;
-			}
-
-			if (__textureID != null && flags != __textureFlags)
-			{
-				bgfx.destroyTexture(__textureID);
-				__textureID = null;
-			}
-
-			__textureFlags = flags;
-			__uploadTexture2D(0, __width, __height, __format, __format, data);
+			flags |= bgfx.TEXTURE_RT;
 		}
-		else if (__context.isOpenGL)
+
+		if (__textureID != null && flags != __textureFlags)
 		{
-			var gl = __context.gl;
-
-			__context.__bindGLTexture2D(__textureID);
-			__uploadTexture2D(__textureTarget, __width, __height, __internalFormat, __format, data);
-			__context.__bindGLTexture2D(null);
+			bgfx.destroyTexture(__textureID);
+			__textureID = null;
 		}
+
+		__textureFlags = flags;
+		__uploadTexture2D(0, __width, __height, __format, __format, data);
 
 		__memoryUsage = data != null ? data.byteLength : 0;
 	}
@@ -201,51 +183,19 @@ import openfl.utils.ByteArray;
 	{
 		if (super.__setSamplerState(state))
 		{
-			if (__context.isBGFX)
+			// TODO: mip generation?
+			var bgfx = __context.bgfx;
+			// bgfx has no per-texture anisotropic filtering
+			// it's defined globally by the reset flags
+			switch (state.filter)
 			{
-				// TODO: mip generation?
-				var bgfx = __context.bgfx;
-				// bgfx has no per-texture anisotropic filtering
-				// it's defined globally by the reset flags
-				switch (state.filter)
-				{
-					case ANISOTROPIC2X, ANISOTROPIC4X, ANISOTROPIC8X, ANISOTROPIC16X:
-						__samplerStateFlags |= bgfx.SAMPLER_MAG_ANISOTROPIC;
-						__samplerStateFlags |= bgfx.SAMPLER_MIN_ANISOTROPIC;
-					default: // nothing
-				}
-
-				return true;
+				case ANISOTROPIC2X, ANISOTROPIC4X, ANISOTROPIC8X, ANISOTROPIC16X:
+					__samplerStateFlags |= bgfx.SAMPLER_MAG_ANISOTROPIC;
+					__samplerStateFlags |= bgfx.SAMPLER_MIN_ANISOTROPIC;
+				default: // nothing
 			}
-			else if (__context.isOpenGL)
-			{
-				var gl = __context.gl;
 
-				if (state.mipfilter != MIPNONE && !__samplerState.mipmapGenerated)
-				{
-					gl.generateMipmap(gl.TEXTURE_2D);
-					__samplerState.mipmapGenerated = true;
-				}
-
-				if (__context.__maxTextureMaxAnisotropy != 0)
-				{
-					var aniso:Float = switch (state.filter)
-					{
-						case ANISOTROPIC2X: 2;
-						case ANISOTROPIC4X: 4;
-						case ANISOTROPIC8X: 8;
-						case ANISOTROPIC16X: 16;
-						default: 1;
-					}
-
-					if (aniso > __context.__maxTextureMaxAnisotropy)
-					{
-						aniso = __context.__maxTextureMaxAnisotropy;
-					}
-
-					gl.texParameterf(gl.TEXTURE_2D, __context.__textureMaxAnisotropy, aniso);
-				}
-			}
+			return true;
 
 			return true;
 		}

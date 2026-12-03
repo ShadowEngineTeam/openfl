@@ -1,7 +1,6 @@
 package openfl.media;
 
 import lime.graphics.RenderContext;
-import lime.graphics.opengl.GLBuffer;
 import lime.utils.Float32Array;
 import lime.utils.UInt16Array;
 import openfl.display.DisplayObject;
@@ -153,7 +152,6 @@ class Video extends DisplayObject
 	public var videoWidth(get, never):Int;
 
 	@:noCompletion private var __active:Bool;
-	@:noCompletion private var __buffer:GLBuffer;
 	@:noCompletion private var __bufferAlpha:Float;
 	@:noCompletion private var __bufferColorTransform:ColorTransform;
 	@:noCompletion private var __bufferContext:RenderContext;
@@ -251,8 +249,6 @@ class Video extends DisplayObject
 	@:noCompletion private function __getIndexBuffer(context:Context3D):IndexBuffer3D
 	{
 		#if lime
-		var gl = context.gl;
-
 		if (__indexBuffer == null || __indexBufferContext != context.__context)
 		{
 			// TODO: Use shared buffer on context
@@ -282,8 +278,6 @@ class Video extends DisplayObject
 	@:noCompletion private function __getVertexBuffer(context:Context3D):VertexBuffer3D
 	{
 		#if lime
-		var gl = context.gl;
-
 		if (__vertexBuffer == null
 			|| __vertexBufferContext != context.__context
 			|| __currentWidth != width

@@ -1020,7 +1020,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 					dispatchers.push(this);
 				}
 
-			case RenderEvent.RENDER_CAIRO, RenderEvent.RENDER_OPENGL:
+			case RenderEvent.RENDER_CAIRO, RenderEvent.RENDER_BGFX:
 				if (__customRenderEvent == null)
 				{
 					__customRenderEvent = new RenderEvent(null);
@@ -1256,9 +1256,9 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 					}
 				}
 
-			case RenderEvent.RENDER_CAIRO, RenderEvent.RENDER_OPENGL:
+			case RenderEvent.RENDER_CAIRO, RenderEvent.RENDER_BGFX:
 				if (!hasEventListener(RenderEvent.RENDER_CAIRO)
-					&& !hasEventListener(RenderEvent.RENDER_OPENGL))
+					&& !hasEventListener(RenderEvent.RENDER_BGFX))
 				{
 					__customRenderEvent = null;
 				}

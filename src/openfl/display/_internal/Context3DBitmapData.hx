@@ -13,7 +13,6 @@ class Context3DBitmapData
 	public static function renderDrawable(bitmapData:BitmapData, renderer:Context3DRenderer):Void
 	{
 		var context = renderer.__context3D;
-		var gl = context.gl;
 
 		renderer.__setBlendMode(NORMAL);
 
@@ -43,7 +42,6 @@ class Context3DBitmapData
 	public static function renderDrawableMask(bitmapData:BitmapData, renderer:Context3DRenderer):Void
 	{
 		var context = renderer.__context3D;
-		var gl = context.gl;
 
 		var shader = renderer.__maskShader;
 		renderer.setShader(shader);

@@ -926,7 +926,6 @@ class Context3DGraphics
 				data.buffer = graphics.__commands;
 
 				var context = renderer.__context3D;
-				var gl = context.gl;
 
 				var matrix = Matrix.__pool.get();
 

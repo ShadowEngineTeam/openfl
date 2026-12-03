@@ -1,7 +1,6 @@
 package openfl.display3D.textures;
 
 import haxe.Timer;
-import lime.graphics.opengl.GLTexture;
 import openfl.events.Event;
 import openfl.net.NetStream;
 
@@ -56,7 +55,6 @@ import openfl.net.NetStream;
 	{
 		super(context);
 
-		if (context.isOpenGL) __textureTarget = __context.gl.TEXTURE_2D;
 	}
 
 	/**
