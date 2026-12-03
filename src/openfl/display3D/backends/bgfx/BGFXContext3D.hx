@@ -14,6 +14,7 @@ import lime.graphics.bgfx.BGFXTexture;
 import lime.graphics.bgfx.BGFXTextureFormat;
 import lime.graphics.bgfx.BGFXTextureFormat;
 import lime.graphics.bgfx.BGFXVertexBuffer;
+import lime.graphics.bgfx.BGFXViewMode;
 import lime.math.Rectangle as LimeRectangle;
 import lime.math.Vector2;
 import openfl.display.BitmapData;
@@ -312,7 +313,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		__currentViewId = id;
 		__viewBusy = false;
 		__drawViewRect.setTo(0, 0, -1, -1);
-		bgfx.setViewMode(id, SEQUENTIAL);
+		bgfx.setViewMode(id, BGFXViewMode.SEQUENTIAL);
 	}
 
 	@:noCompletion private function __refreshView():Void
@@ -1072,7 +1073,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		if (sampler == null || scale == null) return false;
 
 		var copyView = __getFreeViewID();
-		bgfx.setViewMode(copyView, SEQUENTIAL);
+		bgfx.setViewMode(copyView, BGFXViewMode.SEQUENTIAL);
 		bgfx.setViewFrameBuffer(copyView, framebuffer);
 		bgfx.setViewRect(copyView, 0, 0, width, height);
 		bgfx.setViewClear(copyView, 0, 0, 1.0, 0);
