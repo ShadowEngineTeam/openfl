@@ -999,10 +999,19 @@ class ShaderCConverter
 
 		while (i > 0)
 		{
-			if (tokens[i].type == IDENTIFIER && tokens[i].data == name && isTypeToken(tokens[i - 1]))
+			if (tokens[i].type == IDENTIFIER && tokens[i].data == name)
 			{
-				final declaresFunction:Bool = i + 1 < tokens.length && tokens[i + 1].type == LEFT_PAREN;
-				if (declaresFunction == isFunction) return isVectorType(tokens[i - 1].type);
+				if (isTypeToken(tokens[i - 1]))
+				{
+					final declaresFunction:Bool = i + 1 < tokens.length && tokens[i + 1].type == LEFT_PAREN;
+					if (declaresFunction == isFunction) return isVectorType(tokens[i - 1].type);
+				}
+				else if (!isFunction && tokens[i - 1].type == COMMA)
+				{
+					// One of several declared together, `float a = 0.0, b = 1.0;`, which take the type the statement starts with
+					final type:Null<TokenType> = listDeclarationType(tokens, i - 1);
+					if (type != null) return isVectorType(type);
+				}
 			}
 
 			i--;
@@ -1098,6 +1107,15 @@ class ShaderCConverter
 				final close:Int = findClosing(tokens, i + 1);
 				if (close == -1 || close > end) return false;
 
+				// A swizzle after it decides what it gives
+				final swizzle:Int = swizzleLength(tokens, close, end);
+				if (swizzle > 0)
+				{
+					if (swizzle > 1) return true;
+					i = close + 3;
+					continue;
+				}
+
 				if (isVectorType(token.type)) return true;
 
 				switch (token.data)
@@ -1118,6 +1136,15 @@ class ShaderCConverter
 			{
 				final close:Int = findClosing(tokens, i);
 				if (close == -1 || close > end) return false;
+
+				final swizzle:Int = swizzleLength(tokens, close, end);
+				if (swizzle > 0)
+				{
+					if (swizzle > 1) return true;
+					i = close + 3;
+					continue;
+				}
+
 				if (isVectorExpression(tokens, i + 1, close - 1, at)) return true;
 				i = close + 1;
 			}
@@ -1145,6 +1172,46 @@ class ShaderCConverter
 		}
 
 		return false;
+	}
+
+	// The type of a declaration list that `comma` is in, or null when it is in no declaration
+	function listDeclarationType(tokens:Array<Token>, comma:Int):Null<TokenType>
+	{
+		var depth:Int = 0;
+		var i:Int = comma - 1;
+
+		while (i >= 0)
+		{
+			switch (tokens[i].type)
+			{
+				case RIGHT_PAREN, RIGHT_BRACKET:
+					depth++;
+				case LEFT_PAREN, LEFT_BRACKET:
+					if (depth == 0) return null;
+					depth--;
+				case SEMICOLON, LEFT_BRACE, RIGHT_BRACE if (depth == 0):
+					break;
+				default:
+			}
+
+			i--;
+		}
+
+		var start:Int = i + 1;
+		while (start < comma && (isQualifier(tokens[start].type) || tokens[start].type == CONST || tokens[start].type == HIGH_PRECISION
+			|| tokens[start].type == MEDIUM_PRECISION || tokens[start].type == LOW_PRECISION))
+			start++;
+
+		return start < comma && isTypeToken(tokens[start]) && tokens[start + 1].type == IDENTIFIER ? tokens[start].type : null;
+	}
+
+	// The number of components a swizzle right after `close` picks, or 0 when there is none
+	function swizzleLength(tokens:Array<Token>, close:Int, end:Int):Int
+	{
+		if (close + 2 > end || tokens[close + 1].type != DOT) return 0;
+
+		final field:String = tokens[close + 2].data;
+		return ~/^([xyzw]{1,4}|[rgba]{1,4}|[stpq]{1,4})$/.match(field) ? field.length : 0;
 	}
 
 	function isMatrixExpression(tokens:Array<Token>, start:Int, end:Int, matrices:Map<String, Bool>, matrixFunctions:Map<String, Bool>):Bool
