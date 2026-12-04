@@ -2155,7 +2155,7 @@ class Stage extends DisplayObjectContainer implements IModule
 	{
 		if (displayObject.__cacheBitmap != null)
 		{
-			displayObject.__cacheBitmap = null;
+			displayObject.__cacheBitmapForceRedraw = true;
 			displayObject.__setRenderDirty();
 		}
 
