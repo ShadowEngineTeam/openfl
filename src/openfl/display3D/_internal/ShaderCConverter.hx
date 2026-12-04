@@ -194,6 +194,7 @@ class ShaderCConverter
 		definesTexture = ~/^\s*#\s*define\s+texture\b/m.match(source);
 		source = rewriteMethodsCalls(source);
 		source = rewriteMatrixProducts(source);
+		source = rewriteVectorComparisons(source);
 		fieldNames = findFieldNames(source);
 		source = remapDeclarations(source, isVertex);
 		source = renameShadowedUniforms(source);
@@ -954,6 +955,196 @@ class ShaderCConverter
 		}
 
 		return source;
+	}
+
+	// GLSL's `==` and `!=` compare whole vectors and give one bool, HLSL's compare each component and give a bool vector
+	function rewriteVectorComparisons(source:String):String
+	{
+		var tokens:Array<Token> = tokenize(source);
+		var rewritten:Bool = true;
+
+		while (rewritten)
+		{
+			rewritten = false;
+
+			for (i in 1...tokens.length - 1)
+			{
+				final type:TokenType = tokens[i].type;
+				if (type != EQ_OP && type != NE_OP) continue;
+
+				final left:Int = operandStart(tokens, i - 1);
+				final right:Int = operandEnd(tokens, i + 1);
+				if (left > i - 1 || right < i + 1) continue;
+
+				if (!isVectorExpression(tokens, left, i - 1, i) && !isVectorExpression(tokens, i + 1, right, i)) continue;
+
+				final a:String = sourceRange(source, tokens, left, i - 1);
+				final b:String = sourceRange(source, tokens, i + 1, right);
+				source = replaceRange(source, tokens, left, right, type == EQ_OP ? 'all(equal($a, $b))' : 'any(notEqual($a, $b))');
+
+				tokens = tokenize(source);
+				rewritten = true;
+				break;
+			}
+		}
+
+		return source;
+	}
+
+	// Whether `name` is declared as a vector by its last declaration before `at`, which a declaration in an
+	// earlier function can be, as no scopes are tracked; `function` looks for a function's declaration instead
+	function isDeclaredVector(tokens:Array<Token>, name:String, at:Int, isFunction:Bool):Bool
+	{
+		var i:Int = at - 1;
+
+		while (i > 0)
+		{
+			if (tokens[i].type == IDENTIFIER && tokens[i].data == name && isTypeToken(tokens[i - 1]))
+			{
+				final declaresFunction:Bool = i + 1 < tokens.length && tokens[i + 1].type == LEFT_PAREN;
+				if (declaresFunction == isFunction) return isVectorType(tokens[i - 1].type);
+			}
+
+			i--;
+		}
+
+		return false;
+	}
+
+	inline function isVectorType(type:TokenType):Bool
+	{
+		return switch (type)
+		{
+			case VEC2, VEC3, VEC4, BVEC2, BVEC3, BVEC4, IVEC2, IVEC3, IVEC4: true;
+			default: false;
+		}
+	}
+
+	// Whether a token ends the operand of a comparison: anything that binds looser than `==`, or a bracket it sits in
+	inline function endsComparisonOperand(type:TokenType):Bool
+	{
+		return switch (type)
+		{
+			case COMMA, SEMICOLON, LEFT_BRACE, RIGHT_BRACE, AND_OP, OR_OP, XOR_OP, QUESTION, COLON, EQ_OP, NE_OP, EQUAL, MUL_ASSIGN, DIV_ASSIGN,
+				ADD_ASSIGN, MOD_ASSIGN, SUB_ASSIGN, LEFT_ASSIGN, RIGHT_ASSIGN, AND_ASSIGN, XOR_ASSIGN, OR_ASSIGN, RETURN, AMPERSAND, CARET, VERTICAL_BAR:
+				true;
+			default: false;
+		}
+	}
+
+	function operandStart(tokens:Array<Token>, end:Int):Int
+	{
+		var depth:Int = 0;
+		var i:Int = end;
+
+		while (i >= 0)
+		{
+			switch (tokens[i].type)
+			{
+				case RIGHT_PAREN, RIGHT_BRACKET:
+					depth++;
+				case LEFT_PAREN, LEFT_BRACKET:
+					if (depth == 0) return i + 1;
+					depth--;
+				case type if (depth == 0 && endsComparisonOperand(type)):
+					return i + 1;
+				default:
+			}
+
+			i--;
+		}
+
+		return 0;
+	}
+
+	function operandEnd(tokens:Array<Token>, start:Int):Int
+	{
+		var depth:Int = 0;
+		var i:Int = start;
+
+		while (i < tokens.length)
+		{
+			switch (tokens[i].type)
+			{
+				case LEFT_PAREN, LEFT_BRACKET:
+					depth++;
+				case RIGHT_PAREN, RIGHT_BRACKET:
+					if (depth == 0) return i - 1;
+					depth--;
+				case type if (depth == 0 && endsComparisonOperand(type)):
+					return i - 1;
+				default:
+			}
+
+			i++;
+		}
+
+		return tokens.length - 1;
+	}
+
+	// Whether an expression gives a vector: a vector variable or a swizzle of more than one component, a constructor, a texture
+	// sample, a function declared to return one, or a built-in that keeps the type of a vector it is given
+	function isVectorExpression(tokens:Array<Token>, start:Int, end:Int, at:Int):Bool
+	{
+		var i:Int = start;
+
+		while (i <= end)
+		{
+			final token:Token = tokens[i];
+			final call:Bool = isCallable(token) && i + 1 <= end && tokens[i + 1].type == LEFT_PAREN;
+
+			if (call)
+			{
+				final close:Int = findClosing(tokens, i + 1);
+				if (close == -1 || close > end) return false;
+
+				if (isVectorType(token.type)) return true;
+
+				switch (token.data)
+				{
+					case "texture2D", "texture2DLod", "texture2DBias", "texture2DProj", "texture", "textureCube", "flixel_texture2D":
+						return true;
+					case "abs", "sign", "floor", "ceil", "fract", "mod", "min", "max", "clamp", "mix", "step", "smoothstep", "pow", "exp", "log",
+						"exp2", "log2", "sqrt", "inversesqrt", "sin", "cos", "tan", "asin", "acos", "atan", "radians", "degrees", "normalize",
+						"reflect", "refract", "faceforward":
+						if (isVectorExpression(tokens, i + 2, close - 1, at)) return true;
+					default:
+						if (isDeclaredVector(tokens, token.data, at, true)) return true;
+				}
+
+				i = close + 1;
+			}
+			else if (token.type == LEFT_PAREN)
+			{
+				final close:Int = findClosing(tokens, i);
+				if (close == -1 || close > end) return false;
+				if (isVectorExpression(tokens, i + 1, close - 1, at)) return true;
+				i = close + 1;
+			}
+			else if (token.type == IDENTIFIER)
+			{
+				if (i + 2 <= end && tokens[i + 1].type == DOT)
+				{
+					if (~/^([xyzw]{2,4}|[rgba]{2,4}|[stpq]{2,4})$/.match(tokens[i + 2].data)) return true;
+					i += 3;
+				}
+				else if (i + 1 <= end && tokens[i + 1].type == LEFT_BRACKET)
+				{
+					i += 2;
+				}
+				else
+				{
+					if (isDeclaredVector(tokens, token.data, at, false)) return true;
+					i++;
+				}
+			}
+			else
+			{
+				i++;
+			}
+		}
+
+		return false;
 	}
 
 	function isMatrixExpression(tokens:Array<Token>, start:Int, end:Int, matrices:Map<String, Bool>, matrixFunctions:Map<String, Bool>):Bool
