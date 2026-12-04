@@ -1479,6 +1479,14 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		}
 		#end
 
+		// bgfx measures a scissor from the top of the target, but where the origin is at the bottom left, as on OpenGL,
+		// openfl draws into textures bottom up, so their rows start at the bottom
+		final target = parent.__state.renderToTexture;
+		if (target != null && bgfx.getCaps().originBottomLeft)
+		{
+			scissorY = target.__height - scissorY - scissorHeight;
+		}
+
 		if (scissorX < 0)
 		{
 			scissorWidth += scissorX;
