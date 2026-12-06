@@ -2436,7 +2436,14 @@ class BitmapData implements IBitmapDrawable
 		if (bytes != null && bytes.length >= 4 && (ASTCTexture.isBytesASTC(bytes) || BCTexture.isBytesBC(bytes)))
 		{
 			// Compressed textures upload to the GPU, so they cannot be created on a worker thread
-			return Future.withValue(fromBytes(bytes, rawAlpha, false));
+			try
+			{
+				return Future.withValue(fromBytes(bytes, rawAlpha, false));
+			}
+			catch (e:Dynamic)
+			{
+				return cast Future.withError(e);
+			}
 		}
 
 		return Future.ofWork(fromBytes.bind(bytes, rawAlpha, false));
