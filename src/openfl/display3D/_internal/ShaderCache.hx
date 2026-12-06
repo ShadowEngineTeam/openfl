@@ -6,7 +6,7 @@ import lime.graphics.BGFXRenderContext;
 import lime.graphics.bgfx.BGFXShaderType;
 import lime.system.System;
 import lime.utils.Log;
-#if (emscripten && lime-threads)
+#if (emscripten && HXCPP_WASM_PTHREADS)
 import sys.thread.Mutex;
 #end
 #if sys
@@ -29,7 +29,7 @@ class ShaderCache
 	#if emscripten
 	static final __memoryBinaryCache:Map<String, Bytes> = [];
 	static final __memorySamplerCache:Map<String, Map<String, Int>> = [];
-	#if lime-threads
+	#if HXCPP_WASM_PTHREADS
 	static final __memoryCacheMutex:Mutex = new Mutex();
 	#end
 	#end
@@ -39,21 +39,21 @@ class ShaderCache
 	#if emscripten
 	@:noCompletion private static function __withMemoryCache<T>(callback:Void->T):T
 	{
-		#if lime-threads
+		#if HXCPP_WASM_PTHREADS
 		__memoryCacheMutex.acquire();
 		#end
 
 		try
 		{
 			final result:T = callback();
-			#if lime-threads
+			#if HXCPP_WASM_PTHREADS
 			__memoryCacheMutex.release();
 			#end
 			return result;
 		}
 		catch (error:Dynamic)
 		{
-			#if lime-threads
+			#if HXCPP_WASM_PTHREADS
 			__memoryCacheMutex.release();
 			#end
 			throw error;
