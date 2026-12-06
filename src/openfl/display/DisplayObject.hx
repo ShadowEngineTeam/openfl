@@ -1010,7 +1010,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 	public override function addEventListener<T>(type:EventType<T>, listener:T->Void, useCapture:Bool = false, priority:Int = 0,
 			useWeakReference:Bool = false):Void
 	{
-		switch (type)
+		switch (cast type:String)
 		{
 			case Event.ACTIVATE, Event.DEACTIVATE, Event.ENTER_FRAME, Event.EXIT_FRAME, Event.FRAME_CONSTRUCTED, Event.RENDER,
 				GamepadButtonEvent.BUTTON_DOWN, GamepadButtonEvent.BUTTON_UP:
@@ -1251,7 +1251,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 	{
 		super.removeEventListener(type, listener, useCapture);
 
-		switch (type)
+		switch (cast type:String)
 		{
 			case Event.ACTIVATE, Event.DEACTIVATE, Event.ENTER_FRAME, Event.EXIT_FRAME, Event.FRAME_CONSTRUCTED, Event.RENDER,
 				GamepadButtonEvent.BUTTON_DOWN, GamepadButtonEvent.BUTTON_UP:
