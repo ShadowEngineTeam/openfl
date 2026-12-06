@@ -2433,7 +2433,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public static function loadFromBytes(bytes:ByteArray, rawAlpha:ByteArray = null):Future<BitmapData>
 	{
-		if (bytes != null && (ASTCTexture.isBytesASTC(bytes) || BCTexture.isBytesBC(bytes)))
+		if (bytes != null && bytes.length >= 4 && (ASTCTexture.isBytesASTC(bytes) || BCTexture.isBytesBC(bytes)))
 		{
 			// Compressed textures upload to the GPU, so they cannot be created on a worker thread
 			return Future.withValue(fromBytes(bytes, rawAlpha, false));
