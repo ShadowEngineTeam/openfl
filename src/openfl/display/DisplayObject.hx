@@ -8,6 +8,7 @@ import openfl.events.Event;
 import openfl.events.EventDispatcher;
 import openfl.events.EventPhase;
 import openfl.events.EventType;
+import openfl.events.GamepadButtonEvent;
 import openfl.events.MouseEvent;
 import openfl.events.RenderEvent;
 import openfl.events.TouchEvent;
@@ -149,6 +150,9 @@ import openfl.utils._internal.Lib;
 							**Note:** This event is not dispatched if the
 							display is not rendering. This is the case when the
 							content is either minimized or obscured.
+
+	@event gamepadButtonDown [broadcast event] Dispatched when a gamepad button is pressed.
+	@event gamepadButtonUp   [broadcast event] Dispatched when a gamepad button is released.
 
 	@see [Display programming](https://books.openfl.org/openfl-developers-guide/display-programming/)
 	@see [Basics of display programming](https://books.openfl.org/openfl-developers-guide/display-programming/basics-of-display-programming.html)
@@ -1008,7 +1012,8 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 	{
 		switch (type)
 		{
-			case Event.ACTIVATE, Event.DEACTIVATE, Event.ENTER_FRAME, Event.EXIT_FRAME, Event.FRAME_CONSTRUCTED, Event.RENDER:
+			case Event.ACTIVATE, Event.DEACTIVATE, Event.ENTER_FRAME, Event.EXIT_FRAME, Event.FRAME_CONSTRUCTED, Event.RENDER,
+				GamepadButtonEvent.BUTTON_DOWN, GamepadButtonEvent.BUTTON_UP:
 				if (!__broadcastEvents.exists(type))
 				{
 					__broadcastEvents.set(type, []);
@@ -1248,7 +1253,8 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 
 		switch (type)
 		{
-			case Event.ACTIVATE, Event.DEACTIVATE, Event.ENTER_FRAME, Event.EXIT_FRAME, Event.FRAME_CONSTRUCTED, Event.RENDER:
+			case Event.ACTIVATE, Event.DEACTIVATE, Event.ENTER_FRAME, Event.EXIT_FRAME, Event.FRAME_CONSTRUCTED, Event.RENDER,
+				GamepadButtonEvent.BUTTON_DOWN, GamepadButtonEvent.BUTTON_UP:
 				if (!hasEventListener(type))
 				{
 					if (__broadcastEvents.exists(type))

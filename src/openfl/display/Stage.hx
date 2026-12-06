@@ -25,6 +25,7 @@ import openfl.events.EventDispatcher;
 import openfl.events.EventPhase;
 import openfl.events.FocusEvent;
 import openfl.events.FullScreenEvent;
+import openfl.events.GamepadButtonEvent;
 import openfl.events.KeyboardEvent;
 import openfl.events.MouseEvent;
 import openfl.events.StageOrientationEvent;
@@ -1761,6 +1762,8 @@ class Stage extends DisplayObjectContainer implements IModule
 		{
 			GameInput.__onGamepadButtonDown(gamepad, button);
 		}
+
+		__broadcastEvent(new GamepadButtonEvent(GamepadButtonEvent.BUTTON_DOWN, true, false, gamepad, button));
 	}
 
 	@:noCompletion private function __onLimeGamepadButtonUp(gamepad:Gamepad, button:GamepadButton):Void
@@ -1780,6 +1783,8 @@ class Stage extends DisplayObjectContainer implements IModule
 		{
 			GameInput.__onGamepadButtonUp(gamepad, button);
 		}
+
+		__broadcastEvent(new GamepadButtonEvent(GamepadButtonEvent.BUTTON_UP, true, false, gamepad, button));
 	}
 
 	@:noCompletion private function __onLimeGamepadConnect(gamepad:Gamepad):Void
