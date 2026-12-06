@@ -134,6 +134,11 @@ class Font extends LimeFont
 	**/
 	public static function loadFromBytes(bytes:ByteArray):Future<Font>
 	{
+		if (bytes == null)
+		{
+			return cast Future.withError("Could not load font from empty data");
+		}
+
 		// Font faces are created through FreeType, which has to stay on the main thread
 		return Future.withValue(fromBytes(bytes));
 	}
