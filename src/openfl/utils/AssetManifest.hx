@@ -80,6 +80,11 @@ class AssetManifest extends LimeAssetManifest
 		#if emscripten
 		return LimeAssetManifest.loadFromFile(path, rootPath).then(function(manifest)
 		{
+			if (manifest == null)
+			{
+				return cast Future.withError("Could not load asset manifest: " + path);
+			}
+
 			return Future.withValue(__fromLimeManifest(manifest));
 		});
 		#else

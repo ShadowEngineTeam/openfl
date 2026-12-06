@@ -2456,6 +2456,11 @@ class BitmapData implements IBitmapDrawable
 		#if emscripten
 		return Image.loadFromFile(path).then(function(image)
 		{
+			if (image == null)
+			{
+				return cast Future.withError("Could not load image: " + path);
+			}
+
 			return Future.withValue(BitmapData.fromImage(image));
 		});
 		#else

@@ -378,6 +378,11 @@ abstract ByteArray(ByteArrayData) from ByteArrayData to ByteArrayData
 		#if emscripten
 		return LimeBytes.loadFromFile(path).then(function(limeBytes:LimeBytes)
 		{
+			if (limeBytes == null)
+			{
+				return cast Future.withError("Could not load bytes: " + path);
+			}
+
 			var byteArray:ByteArray = limeBytes;
 			return Future.withValue(byteArray);
 		});
