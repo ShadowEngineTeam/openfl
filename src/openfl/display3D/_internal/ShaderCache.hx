@@ -6,14 +6,17 @@ import lime.graphics.BGFXRenderContext;
 import lime.graphics.bgfx.BGFXShaderType;
 import lime.system.System;
 import lime.utils.Log;
+#if (emscripten && lime-threads)
+import sys.thread.Mutex;
+#end
 #if sys
 import sys.FileSystem;
 import sys.io.File;
 #end
 
 /**
- * Manage saving and reading compiled shaders binary
- * For faster compilation times
+ * Manage compiled shader binaries and sampler slots for faster compilation times.
+ * Emscripten uses an in-memory cache so shader access never synchronously reads from browser storage.
  *
  * !!! ONLY WORKS WITH BGFX !!!
  */
@@ -23,7 +26,40 @@ class ShaderCache
 
 	public static var enabled:Bool = #if openfl_no_shader_cache false #else true #end;
 
+	#if emscripten
+	static final __memoryBinaryCache:Map<String, Bytes> = [];
+	static final __memorySamplerCache:Map<String, Map<String, Int>> = [];
+	#if lime-threads
+	static final __memoryCacheMutex:Mutex = new Mutex();
+	#end
+	#end
+
 	@:noCompletion private static var __directory:Null<String> = null;
+
+	#if emscripten
+	@:noCompletion private static function __withMemoryCache<T>(callback:Void->T):T
+	{
+		#if lime-threads
+		__memoryCacheMutex.acquire();
+		#end
+
+		try
+		{
+			final result:T = callback();
+			#if lime-threads
+			__memoryCacheMutex.release();
+			#end
+			return result;
+		}
+		catch (error:Dynamic)
+		{
+			#if lime-threads
+			__memoryCacheMutex.release();
+			#end
+			throw error;
+		}
+	}
+	#end
 
 	/**
 	 * Generate a special hash key for a shader stage
@@ -100,15 +136,18 @@ class ShaderCache
 	}
 
 	/**
-	 * Check if a compiled shader and its sampler slots are cached on disk
+	 * Check if a compiled shader and its sampler slots are cached
 	 * @param key The hash key for this shader
-	 * @return `true` if both the shader binary and its sampler slots exist on the disk, otherwise `false`
+	 * @return `true` if both the shader binary and its sampler slots exist in the cache, otherwise `false`
 	 */
 	public static function exists(key:String):Bool
 	{
 		#if sys
 		if (!enabled) return false;
 
+		#if emscripten
+		return __withMemoryCache(() -> __memoryBinaryCache.exists(key) && __memorySamplerCache.exists(key));
+		#else
 		var path = __getPath(key);
 		var samplersPath = __getPath(key, "samplers");
 		if (path == null || samplersPath == null) return false;
@@ -121,13 +160,14 @@ class ShaderCache
 		{
 			return false;
 		}
+		#end
 		#else
 		return false;
 		#end
 	}
 
 	/**
-	 * Load a compiled shader bytes from disk
+	 * Load compiled shader bytes from the cache
 	 * @param key The hash key for this shader
 	 * @return the compiled shader `Bytes` if a shader is found on the disk, otherwise `null`
 	 */
@@ -136,6 +176,17 @@ class ShaderCache
 		#if sys
 		if (!enabled) return null;
 
+		#if emscripten
+		final cached:Null<Bytes> = __withMemoryCache(() -> __memoryBinaryCache.get(key));
+		if (cached == null || cached.length < 4) return null;
+
+		final magic:String = cached.getString(0, 3);
+		if (magic != "VSH" && magic != "FSH" && magic != "CSH") return null;
+
+		final copy:Bytes = Bytes.alloc(cached.length);
+		copy.blit(0, cached, 0, cached.length);
+		return copy;
+		#else
 		var path = __getPath(key);
 		if (path == null) return null;
 
@@ -156,13 +207,14 @@ class ShaderCache
 		{
 			return null;
 		}
+		#end
 		#else
 		return null;
 		#end
 	}
 
 	/**
-	 * Load the sampler slots of a compiled shader from disk
+	 * Load the sampler slots of a compiled shader from the cache
 	 * @param key The hash key for this shader
 	 * @return a `Map` of sampler names to slots if found on the disk, otherwise `null`
 	 */
@@ -171,6 +223,15 @@ class ShaderCache
 		#if sys
 		if (!enabled) return null;
 
+		#if emscripten
+		final cached:Null<Map<String, Int>> = __withMemoryCache(() -> __memorySamplerCache.get(key));
+		if (cached == null) return null;
+
+		final copy:Map<String, Int> = [];
+		for (name => slot in cached)
+			copy.set(name, slot);
+		return copy;
+		#else
 		var path = __getPath(key, "samplers");
 		if (path == null) return null;
 
@@ -197,6 +258,7 @@ class ShaderCache
 		{
 			return null;
 		}
+		#end
 		#else
 		return null;
 		#end
@@ -207,6 +269,20 @@ class ShaderCache
 		#if sys
 		if (!enabled || bytes == null || bytes.length == 0) return;
 
+		#if emscripten
+		final bytesCopy:Bytes = Bytes.alloc(bytes.length);
+		bytesCopy.blit(0, bytes, 0, bytes.length);
+		final samplersCopy:Map<String, Int> = [];
+		for (name => slot in samplers)
+			samplersCopy.set(name, slot);
+
+		__withMemoryCache(() ->
+		{
+			__memorySamplerCache.set(key, samplersCopy);
+			__memoryBinaryCache.set(key, bytesCopy);
+			return true;
+		});
+		#else
 		var path = __getPath(key);
 		var samplersPath = __getPath(key, "samplers");
 		if (path == null || samplersPath == null) return;
@@ -222,6 +298,7 @@ class ShaderCache
 		{
 			Log.warn('Could not write shader cache to $path: $e');
 		}
+		#end
 		#end
 	}
 
