@@ -134,7 +134,8 @@ class Font extends LimeFont
 	**/
 	public static function loadFromBytes(bytes:ByteArray):Future<Font>
 	{
-		return Future.ofWork(fromBytes.bind(bytes));
+		// Font faces are created through FreeType, which has to stay on the main thread
+		return Future.withValue(fromBytes(bytes));
 	}
 
 	/**
@@ -162,7 +163,8 @@ class Font extends LimeFont
 			return Future.withValue(font);
 		});
 		#else
-		return Future.ofWork(fromFile.bind(path));
+		// Font faces are created through FreeType, which has to stay on the main thread
+		return Future.withValue(fromFile(path));
 		#end
 	}
 
