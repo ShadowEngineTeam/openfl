@@ -348,9 +348,14 @@ class Sound extends EventDispatcher
 	**/
 	public static function loadFromFile(path:String):Future<Sound>
 	{
-		#if (js && html5)
+		#if emscripten
 		return AudioBuffer.loadFromFile(path).then(function(audioBuffer)
 		{
+			if (audioBuffer == null)
+			{
+				return cast Future.withError("Error loading sound from file: " + path);
+			}
+
 			var sound = fromAudioBuffer(audioBuffer);
 			sound.__metadataPath = path;
 			return Future.withValue(sound);

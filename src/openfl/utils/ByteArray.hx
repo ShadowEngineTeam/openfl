@@ -361,15 +361,7 @@ abstract ByteArray(ByteArrayData) from ByteArrayData to ByteArrayData
 	**/
 	public static function loadFromBytes(bytes:Bytes):Future<ByteArray>
 	{
-		#if (js && html5)
-		return LimeBytes.loadFromBytes(bytes).then(function(limeBytes:LimeBytes)
-		{
-			var byteArray:ByteArray = limeBytes;
-			return Future.withValue(byteArray);
-		});
-		#else
 		return Future.ofWork(fromBytes.bind(bytes));
-		#end
 	}
 
 	/**
@@ -383,7 +375,7 @@ abstract ByteArray(ByteArrayData) from ByteArrayData to ByteArrayData
 	**/
 	public static function loadFromFile(path:String):Future<ByteArray>
 	{
-		#if (js && html5)
+		#if emscripten
 		return LimeBytes.loadFromFile(path).then(function(limeBytes:LimeBytes)
 		{
 			var byteArray:ByteArray = limeBytes;

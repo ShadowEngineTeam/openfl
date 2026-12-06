@@ -134,17 +134,7 @@ class Font extends LimeFont
 	**/
 	public static function loadFromBytes(bytes:ByteArray):Future<Font>
 	{
-		#if (js && html5)
-		return LimeFont.loadFromBytes(bytes).then(function(limeFont)
-		{
-			var font = new Font();
-			font.__fromLimeFont(limeFont);
-
-			return Future.withValue(font);
-		});
-		#else
 		return Future.ofWork(fromBytes.bind(bytes));
-		#end
 	}
 
 	/**
@@ -158,9 +148,14 @@ class Font extends LimeFont
 	**/
 	public static function loadFromFile(path:String):Future<Font>
 	{
-		#if (js && html5)
+		#if emscripten
 		return LimeFont.loadFromFile(path).then(function(limeFont)
 		{
+			if (limeFont == null)
+			{
+				return cast Future.withError("Could not load font: " + path);
+			}
+
 			var font = new Font();
 			font.__fromLimeFont(limeFont);
 

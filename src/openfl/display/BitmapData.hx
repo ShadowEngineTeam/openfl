@@ -2415,14 +2415,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public static function loadFromBase64(base64:String, type:String):Future<BitmapData>
 	{
-		#if (js && html5)
-		return Image.loadFromBase64(base64, type).then(function(image)
-		{
-			return Future.withValue(BitmapData.fromImage(image));
-		});
-		#else
 		return Future.ofWork(fromBase64.bind(base64, type, false));
-		#end
 	}
 
 	/**
@@ -2440,21 +2433,13 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public static function loadFromBytes(bytes:ByteArray, rawAlpha:ByteArray = null):Future<BitmapData>
 	{
-		#if (js && html5)
-		return Image.loadFromBytes(bytes).then(function(image)
+		if (bytes != null && (ASTCTexture.isBytesASTC(bytes) || BCTexture.isBytesBC(bytes)))
 		{
-			var bitmapData = BitmapData.fromImage(image);
+			// Compressed textures upload to the GPU, so they cannot be created on a worker thread
+			return Future.withValue(fromBytes(bytes, rawAlpha, false));
+		}
 
-			if (rawAlpha != null)
-			{
-				bitmapData.__applyAlpha(rawAlpha);
-			}
-
-			return Future.withValue(bitmapData);
-		});
-		#else
 		return Future.ofWork(fromBytes.bind(bytes, rawAlpha, false));
-		#end
 	}
 
 	/**
@@ -2468,7 +2453,7 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public static function loadFromFile(path:String):Future<BitmapData>
 	{
-		#if (js && html5)
+		#if emscripten
 		return Image.loadFromFile(path).then(function(image)
 		{
 			return Future.withValue(BitmapData.fromImage(image));

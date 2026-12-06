@@ -155,7 +155,10 @@ class Assets
 
 			var bitmapData = BitmapData.fromImage(image, true, hardware);
 
-			bitmapData.getTexture(Lib.current.stage.context3D);
+			if (Lib.current.stage != null && Lib.current.stage.context3D != null)
+			{
+				bitmapData.getTexture(Lib.current.stage.context3D);
+			}
 
 			bitmapData.__asset = true;
 
@@ -550,7 +553,7 @@ class Assets
 		}
 		#end
 
-		#if (js && html5)
+		#if emscripten
 		var future = LimeAssets.loadImage(id, false);
 
 		future.onComplete(function(image)
@@ -561,7 +564,10 @@ class Assets
 
 				var bitmapData = BitmapData.fromImage(image, true, hardware);
 
-				bitmapData.getTexture(Lib.current.stage.context3D);
+				if (Lib.current.stage != null && Lib.current.stage.context3D != null)
+				{
+					bitmapData.getTexture(Lib.current.stage.context3D);
+				}
 
 				bitmapData.__asset = true;
 
@@ -592,10 +598,6 @@ class Assets
 
 				var bitmapData = BitmapData.fromImage(image, true, hardware);
 
-				#if lime_bgfx
-				bitmapData.getTexture(Lib.current.stage.context3D);
-				#end
-
 				bitmapData.__asset = true;
 
 				return bitmapData;
@@ -608,6 +610,13 @@ class Assets
 		{
 			if (bitmapData != null)
 			{
+				#if lime_bgfx
+				if (Lib.current.stage != null && Lib.current.stage.context3D != null)
+				{
+					bitmapData.getTexture(Lib.current.stage.context3D);
+				}
+				#end
+
 				if (useCache && cache.enabled)
 				{
 					cache.setBitmapData(id, bitmapData);
@@ -681,51 +690,62 @@ class Assets
 			return promise.future;
 		}
 
-		#if (js && html5)
+		#if emscripten
 		var future = LimeAssets.loadFont(id, false);
 
 		future.onComplete(function(limeFont)
 		{
-			var font = new Font();
-
-			font.__fromLimeFont(limeFont);
-
-			if (useCache && cache.enabled)
-			{
-				cache.setFont(id, font);
-			}
-
-			promise.complete(font);
-		});
-
-		future.onError(promise.error);
-
-		future.onProgress(promise.progress);
-		#else
-		var work = Future.ofWork(function():Font
-		{
-			var limeFont = LimeAssets.getFont(id, false);
-
 			if (limeFont != null)
 			{
 				var font = new Font();
 
 				font.__fromLimeFont(limeFont);
 
-				return font;
-			}
+				if (useCache && cache.enabled)
+				{
+					cache.setFont(id, font);
+				}
 
-			return new Font();
+				promise.complete(font);
+			}
+			else
+			{
+				promise.error("[Assets] Could not load Font \"" + id + "\"");
+			}
 		});
+
+		future.onError(promise.error);
+
+		future.onProgress(promise.progress);
+		#else
+		// Font faces are created through FreeType, which has to stay on the main thread
+		var limeFont = LimeAssets.getFont(id, false);
+		var font:Font = null;
+
+		if (limeFont != null)
+		{
+			font = new Font();
+
+			font.__fromLimeFont(limeFont);
+		}
+
+		var work = Future.withValue(font);
 
 		work.onComplete(function(font:Font):Void
 		{
-			if (useCache && cache.enabled)
+			if (font != null)
 			{
-				cache.setFont(id, font);
-			}
+				if (useCache && cache.enabled)
+				{
+					cache.setFont(id, font);
+				}
 
-			promise.complete(font);
+				promise.complete(font);
+			}
+			else
+			{
+				promise.error("[Assets] Could not load Font \"" + id + "\"");
+			}
 		});
 
 		work.onError(promise.error);
@@ -845,7 +865,7 @@ class Assets
 			}
 		}
 
-		#if (js && html5)
+		#if emscripten
 		var future = LimeAssets.loadAudioBuffer(id, false);
 
 		future.onComplete(function(buffer)
@@ -923,7 +943,9 @@ class Assets
 	**/
 	public static function loadMusic(id:String, useCache:Null<Bool> = true):Future<Sound>
 	{
-		#if lime_miniaudio
+		#if emscripten
+		return loadSound(id, useCache);
+		#elseif lime_miniaudio
 		return Future.ofWork(getMusic.bind(id, useCache));
 		#else
 		return loadSound(id, useCache);

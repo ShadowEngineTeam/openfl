@@ -72,19 +72,12 @@ class AssetManifest extends LimeAssetManifest
 
 	public static function loadFromBytes(bytes:Bytes, rootPath:String = null):Future<AssetManifest>
 	{
-		#if (js && html5)
-		return LimeAssetManifest.loadFromBytes(bytes, rootPath).then(function(manifest)
-		{
-			return Future.withValue(__fromLimeManifest(manifest));
-		});
-		#else
 		return Future.ofWork(fromBytes.bind(bytes, rootPath));
-		#end
 	}
 
 	public static function loadFromFile(path:String, rootPath:String = null):Future<AssetManifest>
 	{
-		#if (js && html5)
+		#if emscripten
 		return LimeAssetManifest.loadFromFile(path, rootPath).then(function(manifest)
 		{
 			return Future.withValue(__fromLimeManifest(manifest));

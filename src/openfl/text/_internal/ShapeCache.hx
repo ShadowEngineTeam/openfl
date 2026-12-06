@@ -7,12 +7,7 @@ import haxe.ds.StringMap;
 @SuppressWarnings("checkstyle:FieldDocComment")
 class ShapeCache
 {
-	#if (html5 && js)
-	@:noCompletion private var __shortWordMap:StringMap<StringMap<Array<Float>>>;
-	#else
 	@:noCompletion private var __shortWordMap:StringMap<StringMap<Array<GlyphPosition>>>;
-	#end
-
 	@:noCompletion private var __longWordMap:StringMap<IntMap<CacheMeasurement>>;
 
 	public function new()
@@ -33,11 +28,7 @@ class ShapeCache
 		return hash;
 	}
 
-	#if (js && html5)
-	public function cache(formatRange:TextFormatRange, getPositions:Void->Array<Float>, wordKey:String = null):Array<Float>
-	#else
 	public function cache(formatRange:TextFormatRange, getPositions:TextLayout):Array<GlyphPosition>
-	#end
 	{
 		var formatKey:String = formatRange.format.__cacheKey;
 
@@ -45,9 +36,8 @@ class ShapeCache
 		{
 			formatKey = formatRange.format.__toCacheKey();
 		}
-		#if (!(js && html5))
+
 		var wordKey:String = getPositions.text;
-		#end
 
 		if (wordKey.length > 15)
 		{
@@ -59,11 +49,7 @@ class ShapeCache
 		}
 	}
 
-	#if (js && html5)
-	@:noCompletion private function __cacheShortWord(wordKey:String, formatKey:String, getPositions:Void->Array<Float>):Array<Float>
-	#else
 	@:noCompletion private function __cacheShortWord(wordKey:String, formatKey:String, getPositions:TextLayout):Array<GlyphPosition>
-	#end
 	{
 		if (__shortWordMap.exists(formatKey))
 		{
@@ -74,24 +60,20 @@ class ShapeCache
 			}
 			else
 			{
-				formatMap.set(wordKey, #if (js && html5) getPositions() #else getPositions.positions #end);
+				formatMap.set(wordKey, getPositions.positions);
 			}
 		}
 		else
 		{
 			var formatMap = new StringMap();
 
-			formatMap.set(wordKey, #if (js && html5) getPositions() #else getPositions.positions #end);
+			formatMap.set(wordKey, getPositions.positions);
 			__shortWordMap.set(formatKey, formatMap);
 		}
-		return #if (js && html5) getPositions() #else cast getPositions.positions #end;
+		return cast getPositions.positions;
 	}
 
-	#if (js && html5)
-	@:noCompletion private function __cacheLongWord(wordKey:String, formatKey:String, getPositions:Void->Array<Float>):Array<Float>
-	#else
 	@:noCompletion private function __cacheLongWord(wordKey:String, formatKey:String, getPositions:TextLayout):Array<GlyphPosition>
-	#end
 	{
 		var hash = hashFunction(wordKey);
 		if (__longWordMap.exists(formatKey))
@@ -106,23 +88,23 @@ class ShapeCache
 				}
 				else
 				{
-					measurement.set(wordKey, #if (js && html5) getPositions() #else getPositions.positions #end);
+					measurement.set(wordKey, getPositions.positions);
 				}
 			}
 			else
 			{
-				var measurement = new CacheMeasurement(wordKey, #if (js && html5) getPositions() #else getPositions.positions #end);
+				var measurement = new CacheMeasurement(wordKey, getPositions.positions);
 				formatMap.set(hash, measurement);
 			}
 		}
 		else
 		{
 			var formatMap = new IntMap();
-			var measurement = new CacheMeasurement(wordKey, #if (js && html5) getPositions() #else getPositions.positions #end);
+			var measurement = new CacheMeasurement(wordKey, getPositions.positions);
 			measurement.hash = hash;
 			formatMap.set(hash, measurement);
 			__longWordMap.set(formatKey, formatMap);
 		}
-		return #if (js && html5) getPositions() #else getPositions.positions #end;
+		return getPositions.positions;
 	}
 }
