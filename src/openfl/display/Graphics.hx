@@ -91,10 +91,12 @@ import openfl.utils.ObjectPool;
 	@:noCompletion private var __usedShaderBuffers:Array<ShaderBuffer>;
 	@:noCompletion private var __vertexBuffer:VertexBuffer3D;
 	@:noCompletion private var __vertexBufferCount:Int;
-	@:noCompletion private var __vertexBufferCountUVT:Int;
 	@:noCompletion private var __vertexBufferData:Float32Array;
+	#if !openfl_2d_only
+	@:noCompletion private var __vertexBufferCountUVT:Int;
 	@:noCompletion private var __vertexBufferDataUVT:Float32Array;
 	@:noCompletion private var __vertexBufferUVT:VertexBuffer3D;
+	#end
 	@:noCompletion private var __visible:Bool;
 	// private var __cachedTexture:RenderTexture;
 	@:noCompletion private var __owner:DisplayObject;

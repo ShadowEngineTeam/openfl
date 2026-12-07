@@ -51,7 +51,9 @@ class Context3DGraphics
 		var quadBufferPosition = 0;
 		var triangleIndexBufferPosition = 0;
 		var vertexBufferPosition = 0;
+		#if !openfl_2d_only
 		var vertexBufferPositionUVT = 0;
+		#end
 		var bounds = graphics.__bounds;
 
 		var data = buildBufferReader;
@@ -123,24 +125,35 @@ class Context3DGraphics
 			var length = hasIndices ? indices.length : numVertices;
 
 			var hasUVData = (uvtData != null);
+			#if openfl_2d_only
+			// Legacy UVT triples still supply U and V at stride three.
+			final uvStride:Int = hasUVData && uvtData.length >= numVertices * 3 ? 3 : 2;
+			final vertLength:Int = 2;
+			final dataPerVertex:Int = 4;
+			final vertexOffset:Int = vertexBufferPosition;
+			#else
 			var hasUVTData = (hasUVData && uvtData.length >= (numVertices * 3));
 			var vertLength = hasUVTData ? 4 : 2;
 			var uvStride = hasUVTData ? 3 : 2;
 
 			var dataPerVertex = vertLength + 2;
 			var vertexOffset = hasUVTData ? vertexBufferPositionUVT : vertexBufferPosition;
+			#end
 
 			// TODO: Use index buffer for indexed render
 
 			// if (hasIndices) resizeIndexBuffer (graphics, false, triangleIndexBufferPosition + length);
-			resizeVertexBuffer(graphics, hasUVTData, vertexOffset + (length * dataPerVertex));
+			resizeVertexBuffer(graphics, vertexOffset + (length * dataPerVertex) #if !openfl_2d_only , hasUVTData #end);
 
 			// var indexBufferData = graphics.__triangleIndexBufferData;
+			#if openfl_2d_only
+			final vertexBufferData:Float32Array = graphics.__vertexBufferData;
+			#else
 			var vertexBufferData = hasUVTData ? graphics.__vertexBufferDataUVT : graphics.__vertexBufferData;
+			#end
 			var offset:Int;
 			var vertOffset:Int;
 			var uvOffset:Int;
-			var t:Float;
 
 			for (i in 0...length)
 			{
@@ -150,9 +163,10 @@ class Context3DGraphics
 
 				// if (hasIndices) indexBufferData[triangleIndexBufferPosition + i] = indices[i];
 
+				#if !openfl_2d_only
 				if (hasUVTData)
 				{
-					t = uvtData[uvOffset + 2];
+					final t:Float = uvtData[uvOffset + 2];
 
 					vertexBufferData[offset + 0] = vertices[vertOffset] / t;
 					vertexBufferData[offset + 1] = vertices[vertOffset + 1] / t;
@@ -160,6 +174,7 @@ class Context3DGraphics
 					vertexBufferData[offset + 3] = 1 / t;
 				}
 				else
+				#end
 				{
 					vertexBufferData[offset + 0] = vertices[vertOffset];
 					vertexBufferData[offset + 1] = vertices[vertOffset + 1];
@@ -170,11 +185,13 @@ class Context3DGraphics
 			}
 
 			// if (hasIndices) triangleIndexBufferPosition += length;
+			#if !openfl_2d_only
 			if (hasUVTData)
 			{
 				vertexBufferPositionUVT += length * dataPerVertex;
 			}
 			else
+			#end
 			{
 				vertexBufferPosition += length * dataPerVertex;
 			}
@@ -555,6 +572,7 @@ class Context3DGraphics
 			buffer.uploadFromTypedArray(graphics.__vertexBufferData, vertexBufferPosition * 4);
 		}
 
+		#if !openfl_2d_only
 		if (vertexBufferPositionUVT > 0)
 		{
 			var buffer = graphics.__vertexBufferUVT;
@@ -568,6 +586,7 @@ class Context3DGraphics
 
 			buffer.uploadFromTypedArray(graphics.__vertexBufferDataUVT, vertexBufferPositionUVT * 4);
 		}
+		#end
 
 		Rectangle.__pool.release(tileRect);
 		Matrix.__pool.release(tileTransform);
@@ -909,7 +928,11 @@ class Context3DGraphics
 			if (bounds != null && width >= 1 && height >= 1)
 			{
 				if (graphics.__hardwareDirty
-					|| (graphics.__quadBuffer == null && graphics.__vertexBuffer == null && graphics.__vertexBufferUVT == null))
+					|| (graphics.__quadBuffer == null && graphics.__vertexBuffer == null
+						#if (!openfl_2d_only)
+						&& graphics.__vertexBufferUVT == null
+						#end
+					))
 				{
 					buildBuffer(graphics, renderer);
 				}
@@ -949,7 +972,9 @@ class Context3DGraphics
 				var shaderBufferOffset = 0;
 				var triangleIndexBufferPosition = 0;
 				var vertexBufferPosition = 0;
+				#if !openfl_2d_only
 				var vertexBufferPositionUVT = 0;
+				#end
 
 				inline function renderDrawTriangles(verticesLength:Int, indicesLength:Int, uvDataLength:Int, culling:TriangleCulling):Void
 				{
@@ -963,6 +988,12 @@ class Context3DGraphics
 						var numVertices = Math.floor(verticesLength / 2);
 						var length = indicesLength > 0 ? indicesLength : numVertices;
 
+						#if openfl_2d_only
+						final vertLength:Int = 2;
+						final dataPerVertex:Int = 4;
+						final vertexBuffer:openfl.display3D.VertexBuffer3D = graphics.__vertexBuffer;
+						final bufferPosition:Int = vertexBufferPosition;
+						#else
 						var hasUVTData = uvDataLength >= (numVertices * 3);
 						var vertLength = hasUVTData ? 4 : 2;
 						var uvStride = hasUVTData ? 3 : 2;
@@ -970,6 +1001,7 @@ class Context3DGraphics
 						var dataPerVertex = vertLength + 2;
 						var vertexBuffer = hasUVTData ? graphics.__vertexBufferUVT : graphics.__vertexBuffer;
 						var bufferPosition = hasUVTData ? vertexBufferPositionUVT : vertexBufferPosition;
+						#end
 
 						var uMatrix = renderer.__getMatrix(graphics.__owner.__renderTransform, AUTO);
 						var shader:Shader;
@@ -1018,7 +1050,7 @@ class Context3DGraphics
 						}
 
 						if (shader.__position != null) context.setVertexBufferAt(shader.__position.index, vertexBuffer, bufferPosition,
-							hasUVTData ? FLOAT_4 : FLOAT_2);
+							#if openfl_2d_only FLOAT_2 #else hasUVTData ? FLOAT_4 : FLOAT_2 #end);
 						if (shader.__textureCoord != null) context.setVertexBufferAt(shader.__textureCoord.index, vertexBuffer, bufferPosition + vertLength,
 							FLOAT_2);
 
@@ -1039,11 +1071,13 @@ class Context3DGraphics
 						context.__drawTriangles(0, length);
 
 						shaderBufferOffset += length;
+						#if !openfl_2d_only
 						if (hasUVTData)
 						{
 							vertexBufferPositionUVT += (dataPerVertex * length);
 						}
 						else
+						#end
 						{
 							vertexBufferPosition += (dataPerVertex * length);
 						}
@@ -1480,9 +1514,13 @@ class Context3DGraphics
 		}
 	}
 
-	@:noCompletion private static function resizeVertexBuffer(graphics:Graphics, hasUVTData:Bool, length:Int):Void
+	@:noCompletion private static function resizeVertexBuffer(graphics:Graphics, length:Int #if !openfl_2d_only , hasUVTData:Bool #end):Void
 	{
+		#if openfl_2d_only
+		final buffer:Float32Array = graphics.__vertexBufferData;
+		#else
 		var buffer = (hasUVTData ? graphics.__vertexBufferDataUVT : graphics.__vertexBufferData);
+		#end
 		var newBuffer:Float32Array = null;
 
 		if (buffer == null)
@@ -1497,7 +1535,11 @@ class Context3DGraphics
 
 		if (newBuffer != null)
 		{
+			#if openfl_2d_only
+			graphics.__vertexBufferData = newBuffer;
+			#else
 			hasUVTData ? graphics.__vertexBufferDataUVT = newBuffer : graphics.__vertexBufferData = newBuffer;
+			#end
 		}
 	}
 
