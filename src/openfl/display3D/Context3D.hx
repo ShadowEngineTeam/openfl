@@ -145,7 +145,7 @@ class Context3D extends EventDispatcher
 	@:noCompletion private var __quadIndexBuffer:IndexBuffer3D;
 	@:noCompletion private var __quadIndexBufferElements:Int;
 
-	@:noCompletion public function new(stage:Stage, contextState:Context3DState = null, stage3D:Stage3D = null)
+	@:noCompletion #if openfl_2d_only private #else public #end function new(stage:Stage, contextState:Context3DState = null, stage3D:Stage3D = null)
 	{
 		super();
 
@@ -822,8 +822,10 @@ class Context3D extends EventDispatcher
 		@throws	ArgumentError	Invalid streaming level: if streamingLevels is greater or
 		equal to `log2(size)`.
 	**/
+	#if !openfl_2d_only
 	public function createCubeTexture(size:Int, format:Context3DTextureFormat, optimizeForRenderToTexture:Bool, streamingLevels:Int = 0):CubeTexture
 		return __backend.createCubeTexture(size, format, optimizeForRenderToTexture, streamingLevels);
+	#end
 
 	/**
 		Creates a new ASTCTexture instance from ASTC-compressed data.

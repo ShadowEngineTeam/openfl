@@ -425,6 +425,12 @@ class Shader
 		return res;
 	}
 
+	@:noCompletion private function __fragmentSourceForProgram():String
+	{
+		final source:String = glFragmentSource;
+		return source == null || ~/gl_FragData\s*\[\s*[0-9]/.match(source) ? source : __applyFragData(source);
+	}
+
 	@:noCompletion private function __initGL():Void
 	{
 		if ((__glSourceDirty || __paramBool == null) && !__processOnly)
@@ -451,7 +457,7 @@ class Shader
 
 			__processedVertexSource = vertex += glVertexSource;
 			// do NOT mess with the frag data if the shader has it's own!
-			__processedFragmentSource = fragment += (~/gl_FragData\s*\[\s*[0-9]/.match(glFragmentSource) ? glFragmentSource : __applyFragData(glFragmentSource));
+			__processedFragmentSource = fragment += __fragmentSourceForProgram();
 
 			var id = vertex + fragment;
 

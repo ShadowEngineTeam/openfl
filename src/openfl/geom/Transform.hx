@@ -120,7 +120,9 @@ class Transform
 		value (not `null`), the `matrix` property is
 		`null`.
 	**/
+	#if !openfl_2d_only
 	public var matrix3D(get, set):Matrix3D;
+	#end
 
 	/**
 		A Rectangle object that defines the bounding rectangle of the display
@@ -131,7 +133,9 @@ class Transform
 	@:noCompletion private var __colorTransform:ColorTransform;
 	@:noCompletion private var __displayObject:DisplayObject;
 	@:noCompletion private var __hasMatrix:Bool;
+	#if !openfl_2d_only
 	@:noCompletion private var __hasMatrix3D:Bool;
+	#end
 
 	public function new(displayObject:DisplayObject)
 	{
@@ -196,7 +200,9 @@ class Transform
 		}
 
 		__hasMatrix = true;
+		#if !openfl_2d_only
 		__hasMatrix3D = false;
+		#end
 
 		if (__displayObject != null)
 		{
@@ -206,6 +212,7 @@ class Transform
 		return value;
 	}
 
+	#if !openfl_2d_only
 	@:noCompletion private function get_matrix3D():Matrix3D
 	{
 		if (__hasMatrix3D)
@@ -249,6 +256,8 @@ class Transform
 
 		return value;
 	}
+
+	#end
 
 	@:noCompletion private function __setTransform(a:Float, b:Float, c:Float, d:Float, tx:Float, ty:Float):Void
 	{

@@ -33,7 +33,7 @@ import openfl.events.EventDispatcher;
 @:access(openfl.display3D.Context3D)
 @:access(openfl.display.BitmapData)
 @:access(openfl.display.Stage)
-class TextureBase extends EventDispatcher
+class TextureBase extends EventDispatcher implements openfl.display.IBitmapTexture
 {
 	@:noCompletion private static var __supportsBGRA:Null<Bool> = null;
 	@:noCompletion private static var __textureFormat:Int;
@@ -127,6 +127,22 @@ class TextureBase extends EventDispatcher
 			bgfx.destroyTexture(__textureID);
 			__textureID = null;
 		}
+	}
+
+	public function resize2D(width:Int, height:Int):Void
+	{
+		if (__width == width && __height == height) return;
+
+		__width = width;
+		__height = height;
+		__destroyBGFXFramebuffer();
+
+		if (__textureID != null)
+		{
+			__context.bgfx.destroyTexture(__textureID);
+			__textureID = null;
+		}
+		__uploadTexture2D(0, width, height, __format, __format, null);
 	}
 
 	@:noCompletion private function __destroyBGFXFramebuffer():Void

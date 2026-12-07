@@ -77,7 +77,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private static var __maxViewportDims:Int = -1;
 	@:noCompletion private static var __memoryCurrentAvailable:Float = -1;
 	@:noCompletion private static var __memoryTotalAvailable:Float = -1;
-	@:noCompletion private static var __supportedDepth:Null<BGFXTextureFormat>;
+	@:noCompletion private var __supportedDepth:Null<BGFXTextureFormat>;
 
 	@:noCompletion public var bgfx:BGFXRenderContext;
 
@@ -267,7 +267,9 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	{
 		var flags = 0;
 		if (mask & Context3DClearMask.COLOR != 0) flags |= bgfx.CLEAR_COLOR;
+		#if !openfl_2d_only
 		if (mask & Context3DClearMask.DEPTH != 0) flags |= bgfx.CLEAR_DEPTH;
+		#end
 		if (mask & Context3DClearMask.STENCIL != 0) flags |= bgfx.CLEAR_STENCIL;
 
 		if (mask & Context3DClearMask.COLOR != 0 && parent.__state.renderToTexture == null)
@@ -477,21 +479,31 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private inline function get___bgfxDepthFormat():Int
 		return __getSupportedDepth();
 
-	@:noCompletion private static function __getSupportedDepth():BGFXTextureFormat
+	@:noCompletion private function __getSupportedDepth():BGFXTextureFormat
 	{
 		if (__supportedDepth != null) return __supportedDepth;
 
-		var formats = [D24S8, D32F, D24, D16];
+		#if openfl_2d_only
+		final formats:Array<BGFXTextureFormat> = switch (bgfx.getCaps().rendererType)
+		{
+			case WEBGPU, VULKAN: [D0S8, D24S8, D32FS8];
+			default: [D24S8, D32FS8];
+		};
+		#else
+		final formats:Array<BGFXTextureFormat> = [D24S8, D32F, D24, D16];
+		#end
 		for (format in formats)
-			if (BGFX.isTextureValid(0, false, 1, format, BGFX.TEXTURE_RT_WRITE_ONLY)) return __supportedDepth = format;
+			if (bgfx.isTextureValid(0, false, 1, format, bgfx.TEXTURE_RT_WRITE_ONLY)) return __supportedDepth = format;
 
 		return D24S8;
 	}
 
+	#if !openfl_2d_only
 	public function createCubeTexture(size:Int, format:Context3DTextureFormat, optimizeForRenderToTexture:Bool, streamingLevels:Int = 0):CubeTexture
 	{
 		return new CubeTexture(parent, size, format, optimizeForRenderToTexture, streamingLevels);
 	}
+	#end
 
 	public function createIndexBuffer(numIndices:Int, bufferUsage:Context3DBufferUsage = STATIC_DRAW):IndexBuffer3D
 	{
@@ -667,6 +679,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		if (parent.__state.colorMaskBlue) state |= bgfx.STATE_WRITE_B;
 		if (parent.__state.colorMaskAlpha) state |= bgfx.STATE_WRITE_A;
 
+		#if !openfl_2d_only
 		if (parent.__state.backBufferEnableDepthAndStencil)
 		{
 			if (parent.__state.depthMask) state |= bgfx.STATE_WRITE_Z;
@@ -691,6 +704,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 					state |= bgfx.STATE_DEPTH_TEST_NOTEQUAL;
 			}
 		}
+
+		#end
 
 		if (parent.__state.culling != NONE)
 		{

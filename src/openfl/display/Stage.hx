@@ -269,12 +269,23 @@ class Stage extends DisplayObjectContainer implements IModule
 	**/
 	public var contentsScaleFactor(get, never):Float;
 
+	/** The GPU context for the 2D display list. Available while the hardware renderer is active. */
+	public var context2D(default, null):Context2D;
+
 	/**
 		The current Context3D the default display renderer.
 
 		This property is supported only when using hardware rendering.
 	**/
+	#if openfl_2d_only
+	@:allow(openfl)
+	@:allow(animate.internal)
+	@:allow(hxvlc.openfl)
+	@:allow(hxemvideo.openfl)
+	private var context3D:Context3D;
+	#else
 	public var context3D(default, null):Context3D;
+	#end
 
 	/**
 		The physical orientation of the device.
@@ -654,7 +665,9 @@ class Stage extends DisplayObjectContainer implements IModule
 		A Stage3D object draws in front of a StageVideo object and behind the OpenFL
 		display list.
 	**/
+	#if !openfl_2d_only
 	public var stage3Ds(default, null):Vector<Stage3D>;
+	#end
 
 	/**
 		Specifies whether or not objects display a glowing border when they have
@@ -879,11 +892,13 @@ class Stage extends DisplayObjectContainer implements IModule
 		__displayRect = new Rectangle();
 		__renderDirty = true;
 
+		#if !openfl_2d_only
 		stage3Ds = new Vector();
 		for (i in 0...#if mobile 2 #else 4 #end)
 		{
 			stage3Ds.push(new Stage3D(this));
 		}
+		#end
 
 		this.stage = this;
 
@@ -1052,6 +1067,7 @@ class Stage extends DisplayObjectContainer implements IModule
 			case BGFX:
 				#if !disable_cffi
 				context3D = new Context3D(this);
+				context2D = new Context2D(context3D);
 				#if openfl_dpi_aware
 				context3D.configureBackBuffer(windowWidth, windowHeight, 0, true, true, true);
 				#else
@@ -2024,10 +2040,12 @@ class Stage extends DisplayObjectContainer implements IModule
 		{
 			if (context3D != null)
 			{
+				#if !openfl_2d_only
 				for (stage3D in stage3Ds)
 				{
 					context3D.__renderStage3D(stage3D);
 				}
+				#end
 
 				#if !openfl_disable_display_render
 				if (context3D.__present) shouldRender = true;
@@ -2176,22 +2194,27 @@ class Stage extends DisplayObjectContainer implements IModule
 	@:noCompletion private function __onLimeRenderContextLost():Void
 	{
 		__renderer = null;
+		context2D = null;
 		context3D = null;
 
+		#if !openfl_2d_only
 		for (stage3D in stage3Ds)
 		{
 			stage3D.__lostContext();
 		}
+		#end
 	}
 
 	@:noCompletion private function __onLimeRenderContextRestored(context:RenderContext):Void
 	{
 		__createRenderer();
 
+		#if !openfl_2d_only
 		for (stage3D in stage3Ds)
 		{
 			stage3D.__restoreContext();
 		}
+		#end
 	}
 
 	@:noCompletion private function __onLimeTextEdit(window:Window, text:String, start:Int, length:Int):Void
@@ -3369,10 +3392,12 @@ class Stage extends DisplayObjectContainer implements IModule
 			#end
 		}
 
+		#if !openfl_2d_only
 		for (stage3D in stage3Ds)
 		{
 			stage3D.__resize(windowWidth, windowHeight);
 		}
+		#end
 
 		if (__renderer != null)
 		{

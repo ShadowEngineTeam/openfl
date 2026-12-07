@@ -765,10 +765,12 @@ class Context3DRenderer extends DisplayObjectRenderer
 
 	@:noCompletion private override function __render(object:IBitmapDrawable):Void
 	{
+		#if !openfl_2d_only
 		if (object.__drawableType == openfl.display._internal.IBitmapDrawableType.STAGE)
 		{
 			__context3D.setDepthTest(false, ALWAYS);
 		}
+		#end
 		__context3D.setColorMask(true, true, true, true);
 		__context3D.setCulling(NONE);
 		__context3D.setStencilActions();
