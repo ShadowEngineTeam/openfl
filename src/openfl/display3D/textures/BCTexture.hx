@@ -48,8 +48,9 @@ import openfl.display3D.Context3D;
 
 		__detectBCFormat(data);
 
+		var bgfxFormat:BGFXTextureFormat = __getBGFXFormat();
+		#if !emscripten
 		var bgfx = __context.bgfx;
-		var bgfxFormat:Int = __getBGFXFormat();
 		// A format the device lacks is still usable when bgfx can decode it on upload
 		// (EMULATED): the texture then costs its uncompressed size, but it draws.
 		var required:Int = (__isSRGB ? bgfx.CAPS_FORMAT_TEXTURE_2D_SRGB : bgfx.CAPS_FORMAT_TEXTURE_2D) | bgfx.CAPS_FORMAT_TEXTURE_2D_EMULATED;
@@ -60,6 +61,7 @@ import openfl.display3D.Context3D;
 			supported = false;
 			return;
 		}
+		#end
 
 		__getImageDimensions(data);
 		__computeImageSize();
@@ -103,8 +105,12 @@ import openfl.display3D.Context3D;
 
 	private function __uploadBCTextureFromByteArray(data:ByteArray):Void
 	{
-		var bytes:Bytes = cast data;
 		var dataOffset = __isDX10 ? DX10_HEADER_SIZE : DDS_HEADER_SIZE;
+		#if emscripten
+		supported = __uploadWebCompressedTexture(data, dataOffset, imageSize, __getBGFXFormat(), __isSRGB, 4, 4, false);
+		if (!supported) __showWarning('Could not upload $__bcFormat texture.');
+		#else
+		var bytes:Bytes = cast data;
 		var textureBytes = new UInt8Array(bytes, dataOffset, imageSize);
 
 		var bgfx = __context.bgfx;
@@ -117,6 +123,7 @@ import openfl.display3D.Context3D;
 
 		__textureFlags = __isSRGB ? bgfx.TEXTURE_SRGB : Int64.make(0, 0);
 		__textureID = bgfx.createTexture2D(__width, __height, false, 1, __internalFormat, __textureFlags, bgfx.copy(textureBytes));
+		#end
 	}
 
 	// the block data is handed to `compressedTexImage2D` as a view straight into `bytes`, so the

@@ -1273,7 +1273,10 @@ class BitmapData implements IBitmapDrawable
 	{
 		if (ASTCTexture.isBytesASTC(bytes) || BCTexture.isBytesBC(bytes))
 		{
-			var texture = BCTexture.isBytesBC(bytes) ? Lib.current.stage.context3D.createBCTexture(bytes) : Lib.current.stage.context3D.createASTCTexture(bytes);
+			var texture:TextureBase = BCTexture.isBytesBC(bytes) ? Lib.current.stage.context3D.createBCTexture(bytes) : Lib.current.stage.context3D.createASTCTexture(bytes);
+			#if emscripten
+			if (texture.__getTexture() == null) return null;
+			#end
 			return fromTexture(texture);
 		}
 		else

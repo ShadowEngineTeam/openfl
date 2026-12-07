@@ -5,6 +5,12 @@ import lime.graphics.Image;
 import lime.graphics.ImageBuffer;
 import lime.graphics.RenderContext;
 import lime.graphics.bgfx.BGFXMemoryRef;
+#if emscripten
+import lime.graphics.BGFXRenderContext;
+import lime.graphics.bgfx.BGFXCaps;
+import lime.graphics.bgfx.BGFXRendererType;
+import lime.graphics.bgfx.BGFXTextureInfo;
+#end
 import lime.graphics.bgfx.BGFXTexture;
 import lime.graphics.bgfx.BGFXTextureFormat;
 import lime.utils.ArrayBufferView;
@@ -266,6 +272,53 @@ class TextureBase extends EventDispatcher
 		image.transparent = true;
 		return image;
 	}
+
+	#if emscripten
+	@:noCompletion private function __uploadWebCompressedTexture(data:ByteArray, offset:Int, size:Int, format:BGFXTextureFormat, srgb:Bool,
+			blockWidth:Int, blockHeight:Int, isASTC:Bool):Bool
+	{
+		final bgfx:BGFXRenderContext = __context.bgfx;
+		final caps:BGFXCaps = bgfx.getCaps();
+		final maxSize:Int = caps.limits.maxTextureSize;
+		if (data == null || format == BGFXTextureFormat.Unknown || __width <= 0 || __height <= 0 || __width > maxSize || __height > maxSize
+			|| size <= 0 || size > data.length - offset)
+			return false;
+
+		final info:BGFXTextureInfo = bgfx.calcTextureSize(__width, __height, 1, false, false, 1, format);
+		if (info == null || size < info.storageSize) return false;
+
+		final bytes:haxe.io.Bytes = cast data;
+		var pixels:UInt8Array = new UInt8Array(bytes, offset, size);
+		var uploadFormat:BGFXTextureFormat = format;
+		final required:Int = srgb ? bgfx.CAPS_FORMAT_TEXTURE_2D_SRGB : bgfx.CAPS_FORMAT_TEXTURE_2D;
+		// WebGPU and WebGL's BC extensions require aligned base levels. Keep the original atlas dimensions when decoding.
+		final requiresAlignment:Bool = caps.rendererType == BGFXRendererType.WEBGPU || !isASTC;
+		final aligned:Bool = __width % blockWidth == 0 && __height % blockHeight == 0;
+		if ((caps.formats[format] & required) == 0 || (requiresAlignment && !aligned))
+		{
+			final decodedSize:Float = __width * 4.0 * __height;
+			if (decodedSize > 0x7FFFFFFF) return false;
+
+			final decoded:UInt8Array = new UInt8Array(Std.int(decodedSize));
+			if (!bgfx.decodeToRGBA8(pixels, __width, __height, format, decoded)) return false;
+
+			pixels = decoded;
+			uploadFormat = BGFXTextureFormat.RGBA8;
+		}
+
+		final flags:Int64 = srgb ? bgfx.TEXTURE_SRGB : Int64.make(0, 0);
+		final texture:BGFXTexture = bgfx.createTexture2D(__width, __height, false, 1, uploadFormat, flags, bgfx.copy(pixels));
+		if (texture == null) return false;
+
+		dispose();
+		__textureFlags = flags;
+		__format = uploadFormat;
+		__internalFormat = uploadFormat;
+		__textureID = texture;
+		__memoryUsage = pixels.length;
+		return true;
+	}
+	#end
 
 	@:noCompletion private function __uploadFromImage(image:Image):Void
 	{

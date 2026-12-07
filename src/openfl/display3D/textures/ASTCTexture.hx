@@ -44,14 +44,22 @@ import openfl.display3D.Context3D;
 		__isSRGB = isSRGB;
 		__isHDR = isHDR;
 
+		#if emscripten
+		if (data == null || data.length < IMAGE_DATA_OFFSET)
+		{
+			supported = false;
+			return;
+		}
+		#end
 		__parseASTCHeader(data);
 		if (!supported) return;
 
 		__getImageSize(data);
 		__getImageDimensions(data);
 
+		var bgfxFormat:BGFXTextureFormat = __getASTCFormat(blockDimX, blockDimY);
+		#if !emscripten
 		var bgfx = __context.bgfx;
-		var bgfxFormat:Int = __getASTCFormat(blockDimX, blockDimY);
 		// A format the device lacks is still usable when bgfx can decode it on upload
 		// (EMULATED): the texture then costs its uncompressed size, but it draws.
 		var required:Int = (__isSRGB ? bgfx.CAPS_FORMAT_TEXTURE_2D_SRGB : bgfx.CAPS_FORMAT_TEXTURE_2D) | bgfx.CAPS_FORMAT_TEXTURE_2D_EMULATED;
@@ -62,6 +70,7 @@ import openfl.display3D.Context3D;
 			supported = false;
 			return;
 		}
+		#end
 
 		__format = bgfxFormat;
 		__internalFormat = bgfxFormat;
@@ -73,6 +82,11 @@ import openfl.display3D.Context3D;
 
 	@:noCompletion public function __uploadASTCTextureFromByteArray(data:ByteArray):Void
 	{
+		#if emscripten
+		supported = depth == 1 && blockDimZ == 1 && __uploadWebCompressedTexture(data, IMAGE_DATA_OFFSET, imageSize,
+			__getASTCFormat(blockDimX, blockDimY), __isSRGB, blockDimX, blockDimY, true);
+		if (!supported) __showWarning('Could not upload ASTC ${blockDimX}x${blockDimY} texture.');
+		#else
 		var bytes:Bytes = cast data;
 		var textureBytes = new UInt8Array(bytes, IMAGE_DATA_OFFSET, imageSize);
 
@@ -86,6 +100,7 @@ import openfl.display3D.Context3D;
 
 		__textureFlags = __isSRGB ? bgfx.TEXTURE_SRGB : Int64.make(0, 0);
 		__textureID = bgfx.createTexture2D(__width, __height, false, 1, __internalFormat, __textureFlags, bgfx.copy(textureBytes));
+		#end
 	}
 
 	@:noCompletion private override function __decodeToImage(data:ByteArray):lime.graphics.Image
