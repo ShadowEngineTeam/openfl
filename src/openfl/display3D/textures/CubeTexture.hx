@@ -1,5 +1,6 @@
 package openfl.display3D.textures;
 
+#if !openfl_2d_only
 import haxe.Timer;
 import lime.utils.ArrayBufferView;
 import lime.utils.Log;
@@ -215,3 +216,4 @@ import openfl.utils.ByteArray;
 		return side;
 	}
 }
+#end

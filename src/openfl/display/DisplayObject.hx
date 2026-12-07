@@ -645,6 +645,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 	**/
 	@:keep public var rotation(get, set):Float;
 
+	#if !openfl_2d_only
 	/**
 		Indicates the x-axis rotation of the DisplayObject instance, in degrees, from its original orientation
 		relative to the 3D parent container. Values from 0 to 180 represent clockwise rotation; values from 0 to
@@ -668,6 +669,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 		obtain a value within the range.
 	**/
 	@:keep public var rotationZ(get, set):Float;
+	#end
 
 	/**
 		The current scaling grid that is in effect. If set to `null`,
@@ -758,6 +760,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 	**/
 	@:keep public var scaleY(get, set):Float;
 
+	#if !openfl_2d_only
 	/**
 		Indicates the depth scale (percentage) of an object as applied from the registration point of the object.
 		The default registration point is (0,0). 1.0 is 100% scale.
@@ -766,6 +769,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 		pixels.
 	**/
 	@:keep public var scaleZ(get, set):Float;
+	#end
 
 	/**
 		The scroll rectangle bounds of the display object. The display object is
@@ -942,13 +946,17 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 	@:noCompletion private var __renderTransformChanged:Bool;
 	@:noCompletion private var __rotation:Float;
 	@:noCompletion private var __rotationCosine:Float;
+	#if !openfl_2d_only
 	@:noCompletion private var __rotationX:Float;
 	@:noCompletion private var __rotationY:Float;
+	#end
 	@:noCompletion private var __rotationSine:Float;
 	@:noCompletion private var __scale9Grid:Rectangle;
 	@:noCompletion private var __scaleX:Float;
 	@:noCompletion private var __scaleY:Float;
+	#if !openfl_2d_only
 	@:noCompletion private var __scaleZ:Float;
+	#end
 	@:noCompletion private var __scrollRect:Rectangle;
 	@:noCompletion private var __shader:Shader;
 	@:noCompletion private var __tempPoint:Point;
@@ -984,11 +992,15 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 		__rotation = 0;
 		__rotationSine = 0;
 		__rotationCosine = 1;
+		#if !openfl_2d_only
 		__rotationX = 0;
 		__rotationY = 0;
+		#end
 		__scaleX = 1;
 		__scaleY = 1;
+		#if !openfl_2d_only
 		__scaleZ = 1;
+		#end
 
 		__worldAlpha = 1;
 		__worldBlendMode = NORMAL;
@@ -2070,8 +2082,13 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 
 	@:noCompletion private function __updateTransformRotationScale():Void
 	{
+		#if openfl_2d_only
+		final scaleX:Float = __scaleX;
+		final scaleY:Float = __scaleY;
+		#else
 		var scaleX = __scaleX * Math.cos(__rotationY * (Math.PI / 180));
 		var scaleY = __scaleY * Math.cos(__rotationX * (Math.PI / 180));
+		#end
 
 		__transform.a = __rotationCosine * scaleX;
 		__transform.b = __rotationSine * scaleX;
@@ -2095,6 +2112,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 		return value;
 	}
 
+	#if !openfl_2d_only
 	@:keep @:noCompletion private function get_rotationX():Float
 	{
 		return __rotationX;
@@ -2136,6 +2154,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 	{
 		return set_rotation(value);
 	}
+	#end
 
 	@:noCompletion private function get_scale9Grid():Rectangle
 	{
@@ -2199,6 +2218,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 		return value;
 	}
 
+	#if !openfl_2d_only
 	@:keep @:noCompletion private function get_scaleZ():Float
 	{
 		return __scaleZ;
@@ -2208,6 +2228,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 	{
 		return __scaleZ = value;
 	}
+	#end
 
 	@:noCompletion private function get_scrollRect():Rectangle
 	{

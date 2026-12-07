@@ -27,6 +27,7 @@
 
 package openfl.utils;
 
+#if !openfl_2d_only
 import lime.utils.Log;
 import openfl.Lib;
 import openfl.display3D.Context3D;
@@ -859,3 +860,4 @@ private class Sampler
 		return "[Sampler name=\"" + name + "\", flag=\"" + flag + "\", mask=" + mask + "]";
 	}
 }
+#end

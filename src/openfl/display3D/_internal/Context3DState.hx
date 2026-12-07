@@ -24,8 +24,10 @@ class Context3DState
 	public var colorMaskBlue:Bool;
 	public var colorMaskAlpha:Bool;
 	public var culling:Context3DTriangleFace;
+	#if !openfl_2d_only
 	public var depthCompareMode:Context3DCompareMode;
 	public var depthMask:Bool;
+	#end
 	// public var fillMode:Context3DFillMode;
 	public var program:Program3D;
 	// program constants?
@@ -66,8 +68,10 @@ class Context3DState
 		colorMaskBlue = true;
 		colorMaskAlpha = true;
 		culling = NONE;
+		#if !openfl_2d_only
 		depthCompareMode = LESS;
 		depthMask = true;
+		#end
 		samplerStates = new Array();
 		scissorRectangle = new Rectangle();
 		stencilCompareMode = ALWAYS;

@@ -36,7 +36,6 @@ import openfl.utils.ObjectPool;
 @:access(openfl.display.IBitmapDrawable)
 @:access(openfl.display.Shader)
 @:access(openfl.display.ShaderParameter)
-@:access(openfl.display.Stage3D)
 @:access(openfl.geom.ColorTransform)
 @:access(openfl.geom.Matrix)
 @:access(openfl.geom.Rectangle)

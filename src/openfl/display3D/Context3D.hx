@@ -1,23 +1,25 @@
 package openfl.display3D;
 
+#if !openfl_2d_only
+import openfl.display.Stage3D;
+import openfl.display3D.textures.CubeTexture;
+import openfl.geom.Matrix3D;
+#end
 import lime.graphics.BGFXRenderContext;
 import lime.graphics.RenderContext;
 import lime.graphics.RenderContextType;
 import openfl.Vector;
 import openfl.display.BitmapData;
 import openfl.display.Shader;
-import openfl.display.Stage3D;
 import openfl.display.Stage;
 import openfl.display3D._internal.Context3DState;
 import openfl.display3D.textures.ASTCTexture;
 import openfl.display3D.textures.BCTexture;
-import openfl.display3D.textures.CubeTexture;
 import openfl.display3D.textures.MultiBufferTexture;
 import openfl.display3D.textures.RectangleTexture;
 import openfl.display3D.textures.Texture;
 import openfl.display3D.textures.TextureBase;
 import openfl.events.EventDispatcher;
-import openfl.geom.Matrix3D;
 import openfl.geom.Point;
 import openfl.geom.Rectangle;
 import openfl.utils.ByteArray;
@@ -129,10 +131,14 @@ class Context3D extends EventDispatcher
 
 	@:noCompletion private var __stage:Stage;
 	@:noCompletion private var __state:Context3DState;
+	#if !openfl_2d_only
 	@:noCompletion private var __contextState:Context3DState;
+	#end
 	@:noCompletion private var __context:RenderContext;
+	#if !openfl_2d_only
 	@:noCompletion private var __vertexConstants:openfl.utils._internal.Float32Array;
 	@:noCompletion private var __fragmentConstants:openfl.utils._internal.Float32Array;
+	#end
 	@:noCompletion private var __backBufferWantsBestResolution:Bool;
 	@:noCompletion private var __backBufferDirty:Bool = true;
 	@:noCompletion private var __cleared:Bool;
@@ -145,14 +151,18 @@ class Context3D extends EventDispatcher
 	@:noCompletion private var __quadIndexBuffer:IndexBuffer3D;
 	@:noCompletion private var __quadIndexBufferElements:Int;
 
-	@:noCompletion #if openfl_2d_only private #else public #end function new(stage:Stage, contextState:Context3DState = null, stage3D:Stage3D = null)
+	#if openfl_2d_only
+	@:noCompletion private function new(stage:Stage)
+	#else
+	@:noCompletion public function new(stage:Stage, contextState:Context3DState = null, stage3D:Stage3D = null)
+	#end
 	{
 		super();
 
 		if (stage.window.context.type != BGFX)
 			throw "Context3D is not supported on the current context backend";
 
-		__backend = new openfl.display3D.backends.bgfx.BGFXContext3D(this, stage, contextState, stage3D);
+		__backend = new openfl.display3D.backends.bgfx.BGFXContext3D(this, stage #if !openfl_2d_only , contextState, stage3D #end);
 	}
 
 	@:noCompletion private var __bgfx:BGFXRenderContext;
@@ -547,7 +557,7 @@ class Context3D extends EventDispatcher
 		@throws	Error	The number of programs exceeds 4096 or the total memory size
 		exceeds 16MB (use dispose to free Program3D resources).
 	**/
-	public function createProgram(format:Context3DProgramFormat = AGAL):Program3D
+	public function createProgram(format:Context3DProgramFormat = #if openfl_2d_only GLSL #else AGAL #end):Program3D
 		return __backend.createProgram(format);
 
 	/**
@@ -900,6 +910,7 @@ class Context3D extends EventDispatcher
 		the length of data or no. of elements in `data - byteArrayOffset` is less than
 		`numRegisters*16`
 	**/
+	#if !openfl_2d_only
 	public function setProgramConstantsFromByteArray(programType:Context3DProgramType, firstRegister:Int, numRegisters:Int, data:ByteArray,
 			byteArrayOffset:UInt):Void
 		__backend.setProgramConstantsFromByteArray(programType, firstRegister, numRegisters, data, byteArrayOffset);
@@ -978,6 +989,7 @@ class Context3D extends EventDispatcher
 	**/
 	public function setProgramConstantsFromArray(programType:Context3DProgramType, firstRegister:Int, data:Array<Float>, numRegisters:Int = -1):Void
 		__backend.setProgramConstantsFromArray(programType, firstRegister, data, numRegisters);
+	#end
 
 	/**
 		Specifies which vertex data components correspond to a single vertex shader
@@ -1217,8 +1229,10 @@ class Context3D extends EventDispatcher
 		@param	passCompareMode	the depth comparison test operation. One of the values
 		of Context3DCompareMode.
 	**/
+	#if !openfl_2d_only
 	public function setDepthTest(depthMask:Bool, passCompareMode:Context3DCompareMode):Void
 		__backend.setDepthTest(depthMask, passCompareMode);
+	#end
 
 	/**
 		Sets a scissor rectangle, which is type of drawing mask. The renderer only draws

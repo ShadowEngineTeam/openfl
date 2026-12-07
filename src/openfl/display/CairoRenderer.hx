@@ -23,7 +23,6 @@ import openfl.geom.Rectangle;
 @:access(openfl.display.Graphics)
 @:access(openfl.display.IBitmapDrawable)
 @:access(openfl.display.Stage)
-@:access(openfl.display.Stage3D)
 @:allow(openfl.display._internal)
 @:allow(openfl.display)
 class CairoRenderer extends DisplayObjectRenderer

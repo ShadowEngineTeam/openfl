@@ -12,7 +12,9 @@ import lime.utils.UInt8Array;
 import openfl.display3D._internal.ShaderCache;
 import openfl.display3D._internal.ShaderCConverter;
 import openfl.display._internal.SamplerState;
+#if !openfl_2d_only
 import openfl.utils.ByteArray;
+#end
 
 /**
 	The Program3D class represents a pair of rendering programs (also called "shaders")
@@ -303,10 +305,12 @@ import openfl.utils.ByteArray;
 		mipmap settings.
 		@throws	Error	3768: The Stage3D API may not be used during background execution.
 	**/
+	#if !openfl_2d_only
 	public function upload(vertexProgram:ByteArray, fragmentProgram:ByteArray):Void
 	{
 		// AGAL is not supported on bgfx
 	}
+	#end
 
 	/**
 		Uploads a pair of rendering programs expressed in GLSL (GL Shader Language).

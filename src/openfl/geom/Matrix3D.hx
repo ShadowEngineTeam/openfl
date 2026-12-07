@@ -1,5 +1,6 @@
 package openfl.geom;
 
+#if !openfl_2d_only
 import openfl.Vector;
 
 /**
@@ -1961,3 +1962,4 @@ class Matrix3D
 		return val;
 	}
 }
+#end

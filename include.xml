@@ -3,7 +3,9 @@
 
 	<log error="OpenFL ${openfl} is not compatible with Haxe ${haxe} (version 4.2.5 or higher is required)" if="${haxe &lt; 4.2.5}" />
 
-	<window stencil-buffer="true" depth-buffer="true" color-depth="32" />
+	<haxedef name="openfl_2d_only" if="lime_2d_only" />
+	<window stencil-buffer="true" depth-buffer="false" color-depth="32" if="openfl_2d_only || lime_2d_only" />
+	<window stencil-buffer="true" depth-buffer="true" color-depth="32" unless="openfl_2d_only || lime_2d_only" />
 
 	<section unless="lime">
 

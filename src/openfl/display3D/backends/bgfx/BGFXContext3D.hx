@@ -1,5 +1,10 @@
 ﻿package openfl.display3D.backends.bgfx;
 
+#if !openfl_2d_only
+import openfl.display.Stage3D;
+import openfl.display3D.textures.CubeTexture;
+import openfl.geom.Matrix3D;
+#end
 import haxe.Int64;
 import lime.graphics.BGFXRenderContext;
 import lime.graphics.Image;
@@ -18,7 +23,6 @@ import lime.graphics.bgfx.BGFXViewMode;
 import lime.math.Rectangle as LimeRectangle;
 import lime.math.Vector2;
 import openfl.display.BitmapData;
-import openfl.display.Stage3D;
 import openfl.display.Stage;
 import openfl.display._internal.SamplerState;
 import openfl.display3D.Context3D;
@@ -26,7 +30,6 @@ import openfl.display3D.Program3D.BGFXUniformCache;
 import openfl.display3D._internal.Context3DState;
 import openfl.display3D.textures.ASTCTexture;
 import openfl.display3D.textures.BCTexture;
-import openfl.display3D.textures.CubeTexture;
 import openfl.display3D.textures.MultiBufferTexture;
 import openfl.display3D.textures.RectangleTexture;
 import openfl.display3D.textures.Texture;
@@ -34,10 +37,11 @@ import openfl.display3D.textures.TextureBase;
 import openfl.errors.Error;
 import openfl.errors.IllegalOperationError;
 import openfl.events.EventDispatcher;
-import openfl.geom.Matrix3D;
 import openfl.geom.Point;
 import openfl.geom.Rectangle;
+#if !openfl_2d_only
 import openfl.utils.AGALMiniAssembler;
+#end
 import openfl.utils.ByteArray;
 import openfl.utils._internal.Float32Array;
 import openfl.utils._internal.UInt16Array;
@@ -45,7 +49,9 @@ import openfl.utils._internal.UInt8Array;
 
 @:access(openfl.display3D._internal.Context3DState)
 @:access(openfl.display3D.textures.ASTCTexture)
+#if !openfl_2d_only
 @:access(openfl.display3D.textures.CubeTexture)
+#end
 @:access(openfl.display3D.textures.MultiBufferTexture)
 @:access(openfl.display3D.textures.BCTexture)
 @:access(openfl.display3D.textures.RectangleTexture)
@@ -60,7 +66,9 @@ import openfl.utils._internal.UInt8Array;
 @:access(openfl.display.Shader)
 @:access(openfl.display.ShaderParameter)
 @:access(openfl.display.Stage)
+#if !openfl_2d_only
 @:access(openfl.display.Stage3D)
+#end
 @:access(openfl.geom.Point)
 @:access(openfl.geom.Rectangle)
 class BGFXContext3D implements openfl.display3D.IContext3D
@@ -94,10 +102,13 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	#if !openfl_2d_only
 	@:noCompletion private var __renderStage3DProgram:Program3D;
 	#end
+	#if !openfl_2d_only
 	@:noCompletion private var __frontBufferTexture:RectangleTexture;
-	@:noCompletion private var __positionScale:Float32Array; // TODO: Better approach?
+	#end
 	@:noCompletion private var __quadIndexBufferCount:Int;
+	#if !openfl_2d_only
 	@:noCompletion private var __stage3D:Stage3D;
+	#end
 	@:noCompletion private var __presentProgram:Program3D;
 	@:noCompletion private var __presentVertexBuffer:VertexBuffer3D;
 	@:noCompletion private var __presentIndexBuffer:IndexBuffer3D;
@@ -154,15 +165,25 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		}
 	";
 
+	#if openfl_2d_only
+	@:noCompletion private inline function isPrimary():Bool return true;
+	@:noCompletion private function new(parent:Context3D, stage:Stage)
+	#else
+	@:noCompletion private inline function isPrimary():Bool return __stage3D == null;
 	@:noCompletion private function new(parent:Context3D, stage:Stage, contextState:Context3DState = null, stage3D:Stage3D = null)
+	#end
 	{
 		this.parent = parent;
 		parent.__backend = this;
 
 		parent.__stage = stage;
+		#if !openfl_2d_only
 		__stage3D = stage3D;
+		#end
 		parent.__context = stage.window.context;
+		#if !openfl_2d_only
 		parent.__contextState = (contextState != null) ? contextState : new Context3DState();
+		#end
 		parent.__state = new Context3DState();
 
 		parent.driverInfo = "BGFX (Direct blitting)";
@@ -171,9 +192,10 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		bgfx = parent.__context.bgfx;
 		parent.__bgfx = bgfx;
 
+		#if !openfl_2d_only
 		parent.__vertexConstants = new Float32Array(4 * 128);
 		parent.__fragmentConstants = new Float32Array(4 * 128);
-		__positionScale = new Float32Array([1.0, 1.0, 1.0, 1.0]);
+		#end
 		parent.__programs = new Map<String, Program3D>();
 
 		if (__maxViewportDims == -1)
@@ -396,13 +418,14 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		parent.__backBufferWantsBestResolution = wantsBestResolution;
 		__backBufferWantsBestResolutionOnBrowserZoom = wantsBestResolutionOnBrowserZoom;
 
-		if (__stage3D == null)
+		if (isPrimary())
 		{
 			parent.backBufferWidth = width;
 			parent.backBufferHeight = height;
 
 			__updateBackBufferView();
 		}
+		#if !openfl_2d_only
 		else
 		{
 			if (__backBufferTexture == null || parent.backBufferWidth != width || parent.backBufferHeight != height)
@@ -474,6 +497,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			bgfx.setViewRect(__currentViewId, 0, 0, width, height);
 			__drawViewRect.setTo(0, 0, width, height);
 		}
+		#end
 	}
 
 	@:noCompletion private var __bgfxDepthFormat(get, never):Int;
@@ -512,7 +536,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		return new IndexBuffer3D(parent, numIndices, bufferUsage);
 	}
 
-	public function createProgram(format:Context3DProgramFormat = AGAL):Program3D
+	public function createProgram(format:Context3DProgramFormat = #if openfl_2d_only GLSL #else AGAL #end):Program3D
 	{
 		return new Program3D(parent, format);
 	}
@@ -762,6 +786,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	{
 		// setRenderToBackBuffer();
 
+		#if !openfl_2d_only
 		if (__stage3D != null && __backBufferTexture != null)
 		{
 			if (!parent.__cleared)
@@ -778,6 +803,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			// 	__state.__primaryBGFXFramebuffer = __backBufferTexture.__getFramebuffer(__state.backBufferEnableDepthAndStencil, __backBufferAntiAlias, 0);
 			parent.__cleared = false;
 		}
+		#end
 
 		if (parent.__state.renderToTexture == null)
 		{
@@ -789,7 +815,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 			__updateBackBufferView();
 
-			if (__stage3D == null && parent.__state.__primaryBGFXFramebuffer != null)
+			if (isPrimary() && parent.__state.__primaryBGFXFramebuffer != null)
 			{
 				bgfx.setViewFrameBuffer(0, parent.__state.__primaryBGFXFramebuffer);
 				bgfx.setViewRect(0, 0, 0, __scaledBackBufferWidth, __scaledBackBufferHeight);
@@ -829,11 +855,13 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		parent.__state.culling = triangleFaceToCull;
 	}
 
+	#if !openfl_2d_only
 	public function setDepthTest(depthMask:Bool, passCompareMode:Context3DCompareMode):Void
 	{
 		parent.__state.depthMask = depthMask;
 		parent.__state.depthCompareMode = passCompareMode;
 	}
+	#end
 
 	public function setProgram(program:Program3D):Void
 	{
@@ -858,6 +886,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		}
 	}
 
+	#if !openfl_2d_only
 	public function setProgramConstantsFromByteArray(programType:Context3DProgramType, firstRegister:Int, numRegisters:Int, data:ByteArray,
 			byteArrayOffset:UInt):Void
 	{
@@ -1024,6 +1053,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			}
 		}
 	}
+	#end
 
 	@:noCompletion public function __blitTexture(dst:TextureBase, src:TextureBase, width:Int, height:Int):Bool
 	{
@@ -1129,11 +1159,13 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			return new Point(rectTexture.__width, rectTexture.__height);
 		}
 
+		#if !openfl_2d_only
 		if ((target is CubeTexture))
 		{
 			var cubeTexture:CubeTexture = cast target;
 			return new Point(cubeTexture.__size, cubeTexture.__size);
 		}
+		#end
 
 		return new Point(__scaledBackBufferWidth, __scaledBackBufferHeight);
 	}
@@ -1149,7 +1181,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 	@:noCompletion private function __updateBackBufferView():Void
 	{
-		if (__stage3D != null) return;
+		if (!isPrimary()) return;
 
 		var scaledWidth = __scaledBackBufferWidth;
 		var scaledHeight = __scaledBackBufferHeight;
@@ -1204,7 +1236,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 	@:noCompletion private function __presentBackBuffer():Void
 	{
-		if (__stage3D != null || __backBufferTexture == null || __presentVertexBuffer == null) return;
+		if (!isPrimary() || __backBufferTexture == null || __presentVertexBuffer == null) return;
 
 		if (__presentProgram == null)
 		{
@@ -1234,7 +1266,9 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		setBlendFactors(ONE, ZERO);
 		setColorMask(true, true, true, true);
 		setCulling(NONE);
+		#if !openfl_2d_only
 		setDepthTest(false, ALWAYS);
+		#end
 		setStencilActions();
 		setStencilReferenceValue(0, 0, 0);
 		setScissorRectangle(null);
@@ -1366,6 +1400,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	{
 		parent.driverInfo += " (Disposed)";
 
+		#if !openfl_2d_only
 		if (__stage3D != null)
 		{
 			__stage3D.__indexBuffer = null;
@@ -1373,6 +1408,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			__stage3D.context3D = null;
 			__stage3D = null;
 		}
+		#end
 
 		__backBufferTexture = null;
 
@@ -1391,13 +1427,16 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		__presentIndexBuffer = null;
 		__copyProgram = null;
 		__copyVertexBuffer = null;
+		#if !openfl_2d_only
 		parent.__fragmentConstants = null;
 		__frontBufferTexture = null;
-		__positionScale = null;
+		#end
 		parent.__present = false;
 		parent.__quadIndexBuffer = null;
 		parent.__stage = null;
+		#if !openfl_2d_only
 		parent.__vertexConstants = null;
+		#end
 	}
 
 	@:noCompletion private function __drawTriangles(firstIndex:Int = 0, count:Int):Void
@@ -1469,8 +1508,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 		// if (program != null && program.__format == AGAL)
 		// {
-		// 	__positionScale[1] = (__stage.context3D == this && __state.renderToTexture == null) ? 1.0 : -1.0;
-		// 	program.__setPositionScale(__positionScale);
 		// }
 	}
 
@@ -1622,7 +1659,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 		if (parent.__state.renderToTexture == null)
 		{
-			if (!__presenting && __stage3D == null && __backBufferTexture != null)
+			if (!__presenting && isPrimary() && __backBufferTexture != null)
 			{
 				__setDrawViewRect(0, 0, __scaledBackBufferWidth, __scaledBackBufferHeight);
 			}
@@ -1631,14 +1668,15 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 				var scaledBackBufferWidth = parent.backBufferWidth;
 				var scaledBackBufferHeight = parent.backBufferHeight;
 				#if !openfl_dpi_aware
-				if (__stage3D == null && !parent.__backBufferWantsBestResolution)
+				if (isPrimary() && !parent.__backBufferWantsBestResolution)
 				{
 					scaledBackBufferWidth = Std.int(parent.backBufferWidth * parent.__stage.window.scale);
 					scaledBackBufferHeight = Std.int(parent.backBufferHeight * parent.__stage.window.scale);
 				}
 				#end
-				var x = __stage3D == null ? 0 : Std.int(__stage3D.x);
-				var y = Std.int((parent.__stage.window.height * parent.__stage.window.scale) - scaledBackBufferHeight - (__stage3D == null ? 0 : __stage3D.y));
+				final x:Int = #if openfl_2d_only 0 #else __stage3D == null ? 0 : Std.int(__stage3D.x) #end;
+				final offsetY:Float = #if openfl_2d_only 0 #else __stage3D == null ? 0 : __stage3D.y #end;
+				final y:Int = Std.int(parent.__stage.window.height * parent.__stage.window.scale - scaledBackBufferHeight - offsetY);
 				__setDrawViewRect(x, y, scaledBackBufferWidth, scaledBackBufferHeight);
 			}
 			else
@@ -1663,12 +1701,14 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 				width = rectTexture.__width;
 				height = rectTexture.__height;
 			}
+			#if !openfl_2d_only
 			else if ((parent.__state.renderToTexture is CubeTexture))
 			{
 				var cubeTexture:CubeTexture = cast parent.__state.renderToTexture;
 				width = cubeTexture.__size;
 				height = cubeTexture.__size;
 			}
+			#end
 			else if ((parent.__state.renderToTexture is MultiBufferTexture))
 			{
 				var multiBufferTexture:MultiBufferTexture = cast parent.__state.renderToTexture;
@@ -1879,7 +1919,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private function get___scaledBackBufferWidth():Int
 	{
 		#if !openfl_dpi_aware
-		if (__stage3D == null && !parent.__backBufferWantsBestResolution) return Std.int(parent.backBufferWidth * parent.__stage.window.scale);
+		if (isPrimary() && !parent.__backBufferWantsBestResolution) return Std.int(parent.backBufferWidth * parent.__stage.window.scale);
 		#end
 		return parent.backBufferWidth;
 	}
@@ -1887,7 +1927,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private function get___scaledBackBufferHeight():Int
 	{
 		#if !openfl_dpi_aware
-		if (__stage3D == null && !parent.__backBufferWantsBestResolution) return Std.int(parent.backBufferHeight * parent.__stage.window.scale);
+		if (isPrimary() && !parent.__backBufferWantsBestResolution) return Std.int(parent.backBufferHeight * parent.__stage.window.scale);
 		#end
 		return parent.backBufferHeight;
 	}

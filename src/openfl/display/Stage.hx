@@ -170,7 +170,9 @@ using StringTools;
 @:access(openfl.display.DisplayObjectRenderer)
 @:access(openfl.display.LoaderInfo)
 @:access(openfl.display.Sprite)
+#if !openfl_2d_only
 @:access(openfl.display.Stage3D)
+#end
 @:access(openfl.events.Event)
 @:access(openfl.events.UncaughtErrorEvents)
 @:access(openfl.geom.Matrix)
@@ -282,7 +284,11 @@ class Stage extends DisplayObjectContainer implements IModule
 	@:allow(animate.internal)
 	@:allow(hxvlc.openfl)
 	@:allow(hxemvideo.openfl)
-	private var context3D:Context3D;
+	private var context3D(get, never):Context3D;
+	private inline function get_context3D():Context3D
+	{
+		return context2D == null ? null : context2D.device;
+	}
 	#else
 	public var context3D(default, null):Context3D;
 	#end
@@ -1066,8 +1072,11 @@ class Stage extends DisplayObjectContainer implements IModule
 		{
 			case BGFX:
 				#if !disable_cffi
-				context3D = new Context3D(this);
-				context2D = new Context2D(context3D);
+				final device:Context3D = new Context3D(this);
+				context2D = new Context2D(device);
+				#if !openfl_2d_only
+				context3D = device;
+				#end
 				#if openfl_dpi_aware
 				context3D.configureBackBuffer(windowWidth, windowHeight, 0, true, true, true);
 				#else
@@ -2195,7 +2204,9 @@ class Stage extends DisplayObjectContainer implements IModule
 	{
 		__renderer = null;
 		context2D = null;
+		#if !openfl_2d_only
 		context3D = null;
+		#end
 
 		#if !openfl_2d_only
 		for (stage3D in stage3Ds)

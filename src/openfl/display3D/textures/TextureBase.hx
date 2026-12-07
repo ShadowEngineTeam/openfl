@@ -342,7 +342,9 @@ class TextureBase extends EventDispatcher implements openfl.display.IBitmapTextu
 		var format:Int;
 
 		// TODO: find an alternative for this?
+		#if !openfl_2d_only
 		if (this is openfl.display3D.textures.CubeTexture) return;
+		#end
 
 		if (image.buffer.bitsPerPixel == 1) format = BGFXTextureFormat.R8;
 		else

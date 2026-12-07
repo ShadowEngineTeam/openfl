@@ -196,6 +196,7 @@ class Matrix
 		// __cleanValues ();
 	}
 
+	#if !openfl_2d_only
 	/**
 		Copies a Vector3D object into specific column of the calling Matrix3D object.
 
@@ -257,6 +258,7 @@ class Matrix
 			vector3D.z = 1;
 		}
 	}
+	#end
 
 	/**
 		Copies all of the matrix data from the source Point object into the calling Matrix
@@ -274,6 +276,7 @@ class Matrix
 		ty = sourceMatrix.ty;
 	}
 
+	#if !openfl_2d_only
 	/**
 		Copies a Vector3D object into specific row of the calling Matrix object.
 
@@ -330,6 +333,7 @@ class Matrix
 			vector3D.setTo(0, 0, 1);
 		}
 	}
+	#end
 
 	/**
 		Includes parameters for scaling, rotation, and translation. When

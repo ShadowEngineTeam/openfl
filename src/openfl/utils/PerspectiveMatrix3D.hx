@@ -27,6 +27,7 @@
 
 package openfl.utils;
 
+#if !openfl_2d_only
 import openfl.Vector;
 import openfl.geom.Matrix3D;
 import openfl.geom.Vector3D;
@@ -333,3 +334,4 @@ class PerspectiveMatrix3D extends Matrix3D
 		a.copyFrom(_w);
 	}
 }
+#end

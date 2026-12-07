@@ -1,5 +1,6 @@
 package openfl.geom;
 
+#if !openfl_2d_only
 /**
 	The `PerspectiveProjection` class provides an easy way to assign or modify the perspective
 	transformations of a display object and all of its children. For more complex or custom
@@ -156,3 +157,4 @@ class PerspectiveProjection
 		return __fieldOfView;
 	}
 }
+#end

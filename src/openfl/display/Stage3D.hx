@@ -1,5 +1,6 @@
 package openfl.display;
 
+#if !openfl_2d_only
 import haxe.Timer;
 import lime.graphics.RenderContext;
 import openfl.Vector;
@@ -395,3 +396,4 @@ class Stage3D extends EventDispatcher
 		return value;
 	}
 }
+#end

@@ -1,5 +1,6 @@
 package openfl.geom;
 
+#if !openfl_2d_only
 /**
 	The Orientation3D class is an enumeration of constant
 	values for representing the orientation style of a Matrix3D object.
@@ -77,3 +78,4 @@ enum abstract Orientation3D(Null<Int>)
 		}
 	}
 }
+#end
