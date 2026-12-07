@@ -501,6 +501,7 @@ class Context3DRenderer extends DisplayObjectRenderer
 
 	@:noCompletion private function __getMatrix(transform:Matrix, pixelSnapping:PixelSnapping):Array<Float>
 	{
+		final projection:Matrix4 = __flipped ? __projectionFlipped : __projection;
 		__matrix[0] = transform.a * __worldTransform.a + transform.b * __worldTransform.c;
 		__matrix[1] = transform.a * __worldTransform.b + transform.b * __worldTransform.d;
 		__matrix[2] = 0;
@@ -511,11 +512,11 @@ class Context3DRenderer extends DisplayObjectRenderer
 		__matrix[7] = 0;
 		__matrix[8] = 0;
 		__matrix[9] = 0;
-		__matrix[10] = 1;
+		__matrix[10] = projection[10];
 		__matrix[11] = 0;
 		__matrix[12] = transform.tx * __worldTransform.a + transform.ty * __worldTransform.c + __worldTransform.tx;
 		__matrix[13] = transform.tx * __worldTransform.b + transform.ty * __worldTransform.d + __worldTransform.ty;
-		__matrix[14] = 0;
+		__matrix[14] = projection[14];
 		__matrix[15] = 1;
 
 		if (pixelSnapping == ALWAYS
@@ -532,7 +533,14 @@ class Context3DRenderer extends DisplayObjectRenderer
 			__matrix[13] = Math.round(__matrix[13]);
 		}
 
-		__matrix.append(__flipped ? __projectionFlipped : __projection);
+		// The orthographic projection only scales each axis and translates the origin.
+		// Keep the full matrix for shaders, including their Z coordinate.
+		__matrix[0] *= projection[0];
+		__matrix[1] *= projection[5];
+		__matrix[4] *= projection[0];
+		__matrix[5] *= projection[5];
+		__matrix[12] = __matrix[12] * projection[0] + projection[12];
+		__matrix[13] = __matrix[13] * projection[5] + projection[13];
 
 		for (i in 0...16)
 			__values[i] = __matrix[i];
