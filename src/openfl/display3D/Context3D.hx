@@ -1319,8 +1319,10 @@ class Context3D extends EventDispatcher
 	@:noCompletion private function __drawTriangles(firstIndex:Int = 0, count:Int):Void
 		__backend.__drawTriangles(firstIndex, count);
 
+	#if !openfl_2d_only
 	@:noCompletion private function __renderStage3D(stage3D:Stage3D):Void
 		__backend.__renderStage3D(stage3D);
+	#end
 
 	@:noCompletion private function __dispose():Void
 		__backend.__dispose();

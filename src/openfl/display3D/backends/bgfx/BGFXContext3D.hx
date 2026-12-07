@@ -91,7 +91,9 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private var __backBufferAntiAlias:Int;
 	@:noCompletion private var __backBufferTexture:RectangleTexture;
 	@:noCompletion private var __backBufferWantsBestResolutionOnBrowserZoom:Bool;
+	#if !openfl_2d_only
 	@:noCompletion private var __renderStage3DProgram:Program3D;
+	#end
 	@:noCompletion private var __frontBufferTexture:RectangleTexture;
 	@:noCompletion private var __positionScale:Float32Array; // TODO: Better approach?
 	@:noCompletion private var __quadIndexBufferCount:Int;
@@ -1381,7 +1383,9 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		}
 
 		parent.__context = null;
+		#if !openfl_2d_only
 		__renderStage3DProgram = null;
+		#end
 		__presentProgram = null;
 		__presentVertexBuffer = null;
 		__presentIndexBuffer = null;
@@ -1774,6 +1778,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		return 0;
 	}
 
+	#if !openfl_2d_only
 	@:noCompletion private function __renderStage3D(stage3D:Stage3D):Void
 	{
 		// Assume this is the primary Context3D
@@ -1820,6 +1825,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			parent.__present = true;
 		}
 	}
+
+	#end
 
 	@:noCompletion private function __setGLBlend(enable:Bool):Void
 	{

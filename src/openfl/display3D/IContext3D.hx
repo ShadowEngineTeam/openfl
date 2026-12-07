@@ -83,7 +83,9 @@ interface IContext3D
 	private function __flushFramebuffer():Void;
 	private function __flushViewport():Void;
 	private function __drawTriangles(firstIndex:Int = 0, count:Int):Void;
+	#if !openfl_2d_only
 	private function __renderStage3D(stage3D:Stage3D):Void;
+	#end
 	private function __dispose():Void;
 	private function __setGLBlend(enable:Bool):Void;
 	private function __setGLBlendEquation(value:Int):Void;
