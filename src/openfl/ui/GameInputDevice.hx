@@ -119,25 +119,51 @@ import openfl.utils.ByteArray;
 	}
 
 	/**
+		Returns whether the gamepad supports rumble.
+	**/
+	public function hasRumble():Bool
+	{
+		return __gamepad != null && __gamepad.hasRumble();
+	}
+
+	/**
 		Start a rumble effect.
 	**/
-	public function rumble(lowFrequency:Float, highFrequency:Float, duration:Int):Void
+	public function rumble(lowFrequency:Float, highFrequency:Float, duration:Int):Bool
 	{
-		if (__gamepad != null)
-		{
-			__gamepad.rumble(lowFrequency, highFrequency, duration);
-		}
+		return __gamepad != null && __gamepad.rumble(lowFrequency, highFrequency, duration);
+	}
+
+	/**
+		Returns whether the gamepad supports trigger rumble.
+	**/
+	public function hasRumbleTriggers():Bool
+	{
+		return __gamepad != null && __gamepad.hasRumbleTriggers();
+	}
+
+	/**
+		Start a trigger rumble effect.
+	**/
+	public function rumbleTriggers(lowFrequency:Float, highFrequency:Float, duration:Int):Bool
+	{
+		return __gamepad != null && __gamepad.rumbleTriggers(lowFrequency, highFrequency, duration);
+	}
+
+	/**
+		Returns whether the gamepad has a controllable LED.
+	**/
+	public function hasLED():Bool
+	{
+		return __gamepad != null && __gamepad.hasLED();
 	}
 
 	/**
 		Update the LED color.
 	**/
-	public function setLED(red:Int, green:Int, blue:Int):Void
+	public function setLED(red:Int, green:Int, blue:Int):Bool
 	{
-		if (__gamepad != null)
-		{
-			__gamepad.setLED(red, green, blue);
-		}
+		return __gamepad != null && __gamepad.setLED(red, green, blue);
 	}
 
 	// Get & Set Methods
