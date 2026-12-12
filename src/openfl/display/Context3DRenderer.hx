@@ -779,6 +779,7 @@ class Context3DRenderer extends DisplayObjectRenderer
 		__blendMode = null;
 		__shaderBlendMode = null;
 		__setBlendMode(NORMAL);
+		__currentShader = null;
 
 		if (__defaultRenderTarget == null)
 		{

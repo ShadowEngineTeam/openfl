@@ -486,27 +486,43 @@ class CairoGraphics
 			data.reset();
 			data.buffer = graphics.__commands;
 
+			var penX = 0.0;
+			var penY = 0.0;
+			var hasPen = false;
+
 			for (type in graphics.__commands.types)
 			{
 				switch (type)
 				{
 					case CUBIC_CURVE_TO:
 						var c = data.readCubicCurveTo();
+						penX = c.anchorX;
+						penY = c.anchorY;
+						hasPen = true;
 						fillCommands.cubicCurveTo(c.controlX1, c.controlY1, c.controlX2, c.controlY2, c.anchorX, c.anchorY);
 						strokeCommands.cubicCurveTo(c.controlX1, c.controlY1, c.controlX2, c.controlY2, c.anchorX, c.anchorY);
 
 					case CURVE_TO:
 						var c = data.readCurveTo();
+						penX = c.anchorX;
+						penY = c.anchorY;
+						hasPen = true;
 						fillCommands.curveTo(c.controlX, c.controlY, c.anchorX, c.anchorY);
 						strokeCommands.curveTo(c.controlX, c.controlY, c.anchorX, c.anchorY);
 
 					case LINE_TO:
 						var c = data.readLineTo();
+						penX = c.x;
+						penY = c.y;
+						hasPen = true;
 						fillCommands.lineTo(c.x, c.y);
 						strokeCommands.lineTo(c.x, c.y);
 
 					case MOVE_TO:
 						var c = data.readMoveTo();
+						penX = c.x;
+						penY = c.y;
+						hasPen = true;
 						fillCommands.moveTo(c.x, c.y);
 						strokeCommands.moveTo(c.x, c.y);
 
@@ -573,6 +589,12 @@ class CairoGraphics
 							data.destroy();
 							CairoGraphics.graphics = null;
 							return true;
+						}
+
+						// A fill starts where the pen is, as in Flash
+						if (hasPen)
+						{
+							fillCommands.moveTo(penX, penY);
 						}
 
 						if (type == BEGIN_BITMAP_FILL)
@@ -1941,12 +1963,19 @@ class CairoGraphics
 			data.reset();
 			data.buffer = graphics.__commands;
 
+			var penX = 0.0;
+			var penY = 0.0;
+			var hasPen = false;
+
 			for (type in graphics.__commands.types)
 			{
 				switch (type)
 				{
 					case CUBIC_CURVE_TO:
 						var c = data.readCubicCurveTo();
+						penX = c.anchorX;
+						penY = c.anchorY;
+						hasPen = true;
 						fillCommands.cubicCurveTo(c.controlX1, c.controlY1, c.controlX2, c.controlY2, c.anchorX, c.anchorY);
 
 						if (hasLineStyle)
@@ -1961,6 +1990,9 @@ class CairoGraphics
 
 					case CURVE_TO:
 						var c = data.readCurveTo();
+						penX = c.anchorX;
+						penY = c.anchorY;
+						hasPen = true;
 						fillCommands.curveTo(c.controlX, c.controlY, c.anchorX, c.anchorY);
 
 						if (hasLineStyle)
@@ -1975,6 +2007,9 @@ class CairoGraphics
 
 					case LINE_TO:
 						var c = data.readLineTo();
+						penX = c.x;
+						penY = c.y;
+						hasPen = true;
 						fillCommands.lineTo(c.x, c.y);
 
 						if (hasLineStyle)
@@ -1989,6 +2024,9 @@ class CairoGraphics
 
 					case MOVE_TO:
 						var c = data.readMoveTo();
+						penX = c.x;
+						penY = c.y;
+						hasPen = true;
 						fillCommands.moveTo(c.x, c.y);
 
 						if (hasLineStyle)
@@ -2057,6 +2095,12 @@ class CairoGraphics
 					case BEGIN_BITMAP_FILL, BEGIN_FILL, BEGIN_GRADIENT_FILL, BEGIN_SHADER_FILL:
 						endFill();
 						endStroke();
+
+						// A fill starts where the pen is, as in Flash
+						if (hasPen)
+						{
+							fillCommands.moveTo(penX, penY);
+						}
 
 						if (type == BEGIN_BITMAP_FILL)
 						{

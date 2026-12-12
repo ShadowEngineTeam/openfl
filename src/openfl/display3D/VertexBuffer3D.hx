@@ -175,7 +175,7 @@ class VertexBuffer3D
 			}
 		}
 
-		var mem = bgfx.copy(data);
+		var mem = bgfx.copy(data, byteLength);
 		switch (__usage)
 		{
 			case STATIC_DRAW:
@@ -218,7 +218,7 @@ class VertexBuffer3D
 		}
 
 		__lastFrameId = __context.__frameId;
-		__memoryUsage = data.byteLength;
+		__memoryUsage = byteLength;
 	}
 
 	/**
@@ -265,7 +265,7 @@ class VertexBuffer3D
 			__tempFloat32Array[i - start] = data[i];
 		}
 
-		uploadFromTypedArray(__tempFloat32Array);
+		uploadFromTypedArray(__tempFloat32Array, count * 4);
 	}
 
 	/**
@@ -312,7 +312,7 @@ class VertexBuffer3D
 			__tempFloat32Array[i - start] = data[i];
 		}
 
-		uploadFromTypedArray(__tempFloat32Array);
+		uploadFromTypedArray(__tempFloat32Array, count * 4);
 	}
 
 	// Basically on bgfx you have to build static VertexLayout and pass them onto the vbuffer
@@ -409,8 +409,9 @@ class VertexBuffer3D
 
 		var batchStart = count > 0 ? __sortedAttribs[0].offset : 0;
 		__layoutStartVertex = (batchStart > 0 && __vertexSize > 0) ? Std.int(batchStart / __vertexSize) : 0;
-		if (batchStart > 0) for (i in 0...count)
-			__sortedAttribs[i].offset -= batchStart;
+		var startOffset = __layoutStartVertex * __vertexSize;
+		if (startOffset > 0) for (i in 0...count)
+			__sortedAttribs[i].offset -= startOffset;
 
 		if (__vbLayout == null
 			|| !__vbLayout.equals(__sortedAttribs, count, __stride)) __vbLayout = __getLayout(__context, __sortedAttribs, count, __stride);

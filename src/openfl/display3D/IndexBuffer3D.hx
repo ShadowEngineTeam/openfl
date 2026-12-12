@@ -101,6 +101,8 @@ import openfl.utils.ByteArray;
 	{
 		if (data == null) return;
 
+		if (byteLength < 0 || byteLength > data.byteLength) byteLength = data.byteLength;
+
 		var bgfx = __context.bgfx;
 
 		if (__transientDynamic && !__skipTransient && __uploadTransient(data, byteLength))
@@ -109,7 +111,7 @@ import openfl.utils.ByteArray;
 			return;
 		}
 
-		var mem = bgfx.copy(data);
+		var mem = bgfx.copy(data, byteLength);
 		var reupload = __lastFrameId == __context.__frameId;
 
 		if (__idbh != null)
@@ -168,7 +170,8 @@ import openfl.utils.ByteArray;
 
 		__lastFrameId = __context.__frameId;
 
-		__memoryUsage = data.byteLength;
+		__numIndices = byteLength >> 1;
+		__memoryUsage = byteLength;
 	}
 
 	/**
@@ -210,7 +213,7 @@ import openfl.utils.ByteArray;
 			__tempUInt16Array[i - startOffset] = data[i];
 		}
 
-		uploadFromTypedArray(__tempUInt16Array);
+		uploadFromTypedArray(__tempUInt16Array, count * 2);
 	}
 
 	/**
@@ -252,7 +255,7 @@ import openfl.utils.ByteArray;
 			__tempUInt16Array[i - startOffset] = data[i];
 		}
 
-		uploadFromTypedArray(__tempUInt16Array);
+		uploadFromTypedArray(__tempUInt16Array, count * 2);
 	}
 
 	@:noCompletion private function __uploadTransient(data:ArrayBufferView, byteLength:Int = -1):Bool
