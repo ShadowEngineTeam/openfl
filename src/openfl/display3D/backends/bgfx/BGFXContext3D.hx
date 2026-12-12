@@ -1115,14 +1115,14 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			var top:Float = bgfx.getCaps().originBottomLeft ? 1.0 : 0.0;
 			var bottom:Float = 1.0 - top;
 			var vertexData = new Float32Array([
-				-1.0, -1.0, 0.0, 0.0,           bottom,
-				 3.0, -1.0, 0.0, 2.0,           bottom,
-				-1.0,  3.0, 0.0, 0.0, top * 2.0 - bottom
+				-1.0, -1.0, 0.0,           bottom,
+				 3.0, -1.0, 2.0,           bottom,
+				-1.0,  3.0, 0.0, top * 2.0 - bottom
 			]);
 
 			var layout = bgfx.createVertexLayout();
 			layout.begin(bgfx.getRendererType());
-			layout.add(BGFXAttrib.POSITION, 3, BGFXAttribType.FLOAT);
+			layout.add(BGFXAttrib.POSITION, 2, BGFXAttribType.FLOAT);
 			layout.add(BGFXAttrib.TEXCOORD0, 2, BGFXAttribType.FLOAT);
 			layout.end();
 
@@ -1225,18 +1225,18 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 	@:noCompletion private function __prepareBackbufferPresent():Void
 	{
-		if (__presentVertexBuffer == null) __presentVertexBuffer = createVertexBuffer(4, 5);
+		if (__presentVertexBuffer == null) __presentVertexBuffer = createVertexBuffer(4, 4);
 
 		var top:Float = bgfx.getCaps().originBottomLeft ? 1.0 : 0.0;
 		var bottom:Float = bgfx.getCaps().originBottomLeft ? 0.0 : 1.0;
 		var vertexData:Array<Float> = [
-			 1.0, -1.0, 0.0, 1.0, bottom,
-			-1.0, -1.0, 0.0, 0.0, bottom,
-			 1.0,  1.0, 0.0, 1.0,    top,
-			-1.0,  1.0, 0.0, 0.0,    top
+			 1.0, -1.0, 1.0, bottom,
+			-1.0, -1.0, 0.0, bottom,
+			 1.0,  1.0, 1.0,    top,
+			-1.0,  1.0, 0.0,    top
 		];
 
-		__presentVertexBuffer.uploadFromArray(vertexData, 0, 20);
+		__presentVertexBuffer.uploadFromArray(vertexData, 0, 4);
 
 		if (__presentIndexBuffer == null)
 		{
@@ -1286,8 +1286,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 		setSamplerStateAt(0, CLAMP, NEAREST, MIPNONE);
 		setTextureAt(0, __backBufferTexture);
-		setVertexBufferAt(BGFXAttrib.POSITION, __presentVertexBuffer, 0, Context3DVertexBufferFormat.FLOAT_3);
-		setVertexBufferAt(BGFXAttrib.TEXCOORD0, __presentVertexBuffer, 3, Context3DVertexBufferFormat.FLOAT_2);
+		setVertexBufferAt(BGFXAttrib.POSITION, __presentVertexBuffer, 0, Context3DVertexBufferFormat.FLOAT_2);
+		setVertexBufferAt(BGFXAttrib.TEXCOORD0, __presentVertexBuffer, 2, Context3DVertexBufferFormat.FLOAT_2);
 		drawTriangles(__presentIndexBuffer);
 
 		__restoreDrawState(state);

@@ -330,11 +330,13 @@ class VertexBuffer3D
 			new BGFXVertexAttrib(BGFXAttrib.TEXCOORD0, 2, BGFXAttribType.FLOAT, false, false, 2)
 		], 2, 0);
 
+		#if !openfl_2d_only
 		// This layout defines a vertex with a 4 floats texture position and 2 floats texture coords
 		__getLayout(context3D, [
 			new BGFXVertexAttrib(BGFXAttrib.POSITION, 4, BGFXAttribType.FLOAT, false, false, 0),
 			new BGFXVertexAttrib(BGFXAttrib.TEXCOORD0, 2, BGFXAttribType.FLOAT, false, false, 4)
 		], 2, 0);
+		#end
 	}
 
 	@:noCompletion private static inline function __attribTypeSize(type:BGFXAttribType):Int

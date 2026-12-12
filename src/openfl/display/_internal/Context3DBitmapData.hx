@@ -27,8 +27,8 @@ class Context3DBitmapData
 		// alpha == 1, __worldColorTransform
 
 		var vertexBuffer = bitmapData.getVertexBuffer(context);
-		if (shader.__position != null) context.setVertexBufferAt(shader.__position.index, vertexBuffer, 0, FLOAT_3);
-		if (shader.__textureCoord != null) context.setVertexBufferAt(shader.__textureCoord.index, vertexBuffer, 3, FLOAT_2);
+		if (shader.__position != null) context.setVertexBufferAt(shader.__position.index, vertexBuffer, 0, FLOAT_2);
+		if (shader.__textureCoord != null) context.setVertexBufferAt(shader.__textureCoord.index, vertexBuffer, 2, FLOAT_2);
 		var indexBuffer = bitmapData.getIndexBuffer(context);
 		context.drawTriangles(indexBuffer);
 
@@ -50,8 +50,8 @@ class Context3DBitmapData
 		renderer.updateShader();
 
 		var vertexBuffer = bitmapData.getVertexBuffer(context);
-		if (shader.__position != null) context.setVertexBufferAt(shader.__position.index, vertexBuffer, 0, FLOAT_3);
-		if (shader.__textureCoord != null) context.setVertexBufferAt(shader.__textureCoord.index, vertexBuffer, 3, FLOAT_2);
+		if (shader.__position != null) context.setVertexBufferAt(shader.__position.index, vertexBuffer, 0, FLOAT_2);
+		if (shader.__textureCoord != null) context.setVertexBufferAt(shader.__textureCoord.index, vertexBuffer, 2, FLOAT_2);
 		var indexBuffer = bitmapData.getIndexBuffer(context);
 		context.drawTriangles(indexBuffer);
 

@@ -271,27 +271,8 @@ class Stage extends DisplayObjectContainer implements IModule
 	**/
 	public var contentsScaleFactor(get, never):Float;
 
-	/** The GPU context for the 2D display list. Available while the hardware renderer is active. */
-	public var context2D(default, null):Context2D;
-
-	/**
-		The current Context3D the default display renderer.
-
-		This property is supported only when using hardware rendering.
-	**/
-	#if openfl_2d_only
-	@:allow(openfl)
-	@:allow(animate.internal)
-	@:allow(hxvlc.openfl)
-	@:allow(hxemvideo.openfl)
-	private var context3D(get, never):Context3D;
-	private inline function get_context3D():Context3D
-	{
-		return context2D == null ? null : context2D.device;
-	}
-	#else
+	/** The GPU device used by the display list while hardware rendering is active. */
 	public var context3D(default, null):Context3D;
-	#end
 
 	/**
 		The physical orientation of the device.
@@ -1072,11 +1053,7 @@ class Stage extends DisplayObjectContainer implements IModule
 		{
 			case BGFX:
 				#if !disable_cffi
-				final device:Context3D = new Context3D(this);
-				context2D = new Context2D(device);
-				#if !openfl_2d_only
-				context3D = device;
-				#end
+				context3D = new Context3D(this);
 				#if openfl_dpi_aware
 				context3D.configureBackBuffer(windowWidth, windowHeight, 0, true, true, true);
 				#else
@@ -2203,10 +2180,7 @@ class Stage extends DisplayObjectContainer implements IModule
 	@:noCompletion private function __onLimeRenderContextLost():Void
 	{
 		__renderer = null;
-		context2D = null;
-		#if !openfl_2d_only
 		context3D = null;
-		#end
 
 		#if !openfl_2d_only
 		for (stage3D in stage3Ds)

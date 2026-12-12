@@ -952,8 +952,8 @@ class Context3DRenderer extends DisplayObjectRenderer
 		updateShader();
 
 		var vertexBuffer = source.getVertexBuffer(__context3D);
-		if (shader.__position != null) __context3D.setVertexBufferAt(shader.__position.index, vertexBuffer, 0, FLOAT_3);
-		if (shader.__textureCoord != null) __context3D.setVertexBufferAt(shader.__textureCoord.index, vertexBuffer, 3, FLOAT_2);
+		if (shader.__position != null) __context3D.setVertexBufferAt(shader.__position.index, vertexBuffer, 0, FLOAT_2);
+		if (shader.__textureCoord != null) __context3D.setVertexBufferAt(shader.__textureCoord.index, vertexBuffer, 2, FLOAT_2);
 		var indexBuffer = source.getIndexBuffer(__context3D);
 		__context3D.drawTriangles(indexBuffer);
 

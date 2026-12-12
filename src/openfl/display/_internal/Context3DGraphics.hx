@@ -1390,8 +1390,8 @@ class Context3DGraphics
 								renderer.updateShader();
 
 								var vertexBuffer = blankBitmapData.getVertexBuffer(context);
-								if (shader.__position != null) context.setVertexBufferAt(shader.__position.index, vertexBuffer, 0, FLOAT_3);
-								if (shader.__textureCoord != null) context.setVertexBufferAt(shader.__textureCoord.index, vertexBuffer, 3, FLOAT_2);
+								if (shader.__position != null) context.setVertexBufferAt(shader.__position.index, vertexBuffer, 0, FLOAT_2);
+								if (shader.__textureCoord != null) context.setVertexBufferAt(shader.__textureCoord.index, vertexBuffer, 2, FLOAT_2);
 								var indexBuffer = blankBitmapData.getIndexBuffer(context);
 								context.drawTriangles(indexBuffer);
 

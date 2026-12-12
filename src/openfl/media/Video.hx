@@ -80,7 +80,7 @@ import openfl.net.NetStream;
 @:access(openfl.net.NetStream)
 class Video extends DisplayObject
 {
-	@:noCompletion private static inline var VERTEX_BUFFER_STRIDE:Int = 5;
+	@:noCompletion private static inline var VERTEX_BUFFER_STRIDE:Int = 4;
 
 	/**
 		Indicates the type of filter applied to decoded video as part of
@@ -293,15 +293,15 @@ class Video extends DisplayObject
 
 			__vertexBufferData[0] = width;
 			__vertexBufferData[1] = height;
-			__vertexBufferData[3] = uvWidth;
-			__vertexBufferData[4] = uvHeight;
+			__vertexBufferData[2] = uvWidth;
+			__vertexBufferData[3] = uvHeight;
 			__vertexBufferData[VERTEX_BUFFER_STRIDE + 1] = height;
-			__vertexBufferData[VERTEX_BUFFER_STRIDE + 4] = uvHeight;
+			__vertexBufferData[VERTEX_BUFFER_STRIDE + 3] = uvHeight;
 			__vertexBufferData[VERTEX_BUFFER_STRIDE * 2] = width;
-			__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 3] = uvWidth;
+			__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 2] = uvWidth;
 
 			__vertexBufferContext = context.__context;
-			__vertexBuffer = context.createVertexBuffer(3, VERTEX_BUFFER_STRIDE);
+			__vertexBuffer = context.createVertexBuffer(4, VERTEX_BUFFER_STRIDE);
 			__vertexBuffer.uploadFromTypedArray(__vertexBufferData);
 		}
 		#end

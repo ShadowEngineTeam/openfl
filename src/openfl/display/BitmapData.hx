@@ -123,7 +123,7 @@ import openfl.display._internal.stats.DrawCallContext;
 @:autoBuild(openfl.utils._internal.AssetsMacro.embedBitmap())
 class BitmapData implements IBitmapDrawable
 {
-	@:noCompletion private static inline var VERTEX_BUFFER_STRIDE:Int = 14;
+	@:noCompletion private static inline var VERTEX_BUFFER_STRIDE:Int = 4;
 	@:noCompletion private static var __supportsBGRA:Null<Bool> = null;
 	@:noCompletion private static var __textureFormat:Int;
 	@:noCompletion private static var __textureInternalFormat:Int;
@@ -1690,74 +1690,74 @@ class BitmapData implements IBitmapDrawable
 					// top left <0-1-2> <2-1-3>
 					__vertexBufferData[0] = renderedLeft;
 					__vertexBufferData[1] = renderedTop;
-					__vertexBufferData[3] = uvWidth * uvLeft;
-					__vertexBufferData[4] = uvHeight * uvTop;
+					__vertexBufferData[2] = uvWidth * uvLeft;
+					__vertexBufferData[3] = uvHeight * uvTop;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE + 1] = renderedTop;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE + 4] = uvHeight * uvTop;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE + 3] = uvHeight * uvTop;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 2] = renderedLeft;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 3] = uvWidth * uvLeft;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 2] = uvWidth * uvLeft;
 
 					// top center <4-0-5> <5-0-2>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4] = renderedLeft + renderedCenterX;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 1] = renderedTop;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 3] = uvWidth * (uvLeft + uvCenterX);
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 4] = uvHeight * uvTop;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 2] = uvWidth * (uvLeft + uvCenterX);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 3] = uvHeight * uvTop;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 5] = renderedLeft + renderedCenterX;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 5 + 3] = uvWidth * (uvLeft + uvCenterX);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 5 + 2] = uvWidth * (uvLeft + uvCenterX);
 
 					// top right <6-4-7> <7-4-5>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6] = width;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 1] = renderedTop;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 3] = uvWidth;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 4] = uvHeight * uvTop;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 2] = uvWidth;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 3] = uvHeight * uvTop;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 7] = width;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 7 + 3] = uvWidth;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 7 + 2] = uvWidth;
 
 					// middle left <8-9-0> <0-9-1>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 8] = renderedLeft;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 8 + 1] = renderedTop + renderedCenterY;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 8 + 3] = uvWidth * uvLeft;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 8 + 4] = uvHeight * (uvTop + uvCenterY);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 8 + 2] = uvWidth * uvLeft;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 8 + 3] = uvHeight * (uvTop + uvCenterY);
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 9 + 1] = renderedTop + renderedCenterY;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 9 + 4] = uvHeight * (uvTop + uvCenterY);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 9 + 3] = uvHeight * (uvTop + uvCenterY);
 
 					// middle center <10-8-4> <4-8-0>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 10] = renderedLeft + renderedCenterX;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 10 + 1] = renderedTop + renderedCenterY;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 10 + 3] = uvWidth * (uvLeft + uvCenterX);
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 10 + 4] = uvHeight * (uvTop + uvCenterY);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 10 + 2] = uvWidth * (uvLeft + uvCenterX);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 10 + 3] = uvHeight * (uvTop + uvCenterY);
 
 					// middle right <11-10-6> <6-10-4>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 11] = width;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 11 + 1] = renderedTop + renderedCenterY;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 11 + 3] = uvWidth;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 11 + 4] = uvHeight * (uvTop + uvCenterY);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 11 + 2] = uvWidth;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 11 + 3] = uvHeight * (uvTop + uvCenterY);
 
 					// bottom left <12-13-8> <8-13-9>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 12] = renderedLeft;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 12 + 1] = height;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 12 + 3] = uvWidth * uvLeft;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 12 + 4] = uvHeight;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 12 + 2] = uvWidth * uvLeft;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 12 + 3] = uvHeight;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 13 + 1] = height;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 13 + 4] = uvHeight;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 13 + 3] = uvHeight;
 
 					// bottom center <14-12-10> <10-12-8>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 14] = renderedLeft + renderedCenterX;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 14 + 1] = height;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 14 + 3] = uvWidth * (uvLeft + uvCenterX);
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 14 + 4] = uvHeight;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 14 + 2] = uvWidth * (uvLeft + uvCenterX);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 14 + 3] = uvHeight;
 
 					// bottom right <15-14-11> <11-14-10>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 15] = width;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 15 + 1] = height;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 15 + 3] = uvWidth;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 15 + 4] = uvHeight;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 15 + 2] = uvWidth;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 15 + 3] = uvHeight;
 
 					__vertexBuffer = context.createVertexBuffer(16, VERTEX_BUFFER_STRIDE);
 				}
@@ -1789,32 +1789,32 @@ class BitmapData implements IBitmapDrawable
 					// top <0-1-2> <2-1-3>
 					__vertexBufferData[0] = renderedWidth;
 					__vertexBufferData[1] = renderedTop;
-					__vertexBufferData[3] = uvWidth;
-					__vertexBufferData[4] = uvHeight * uvTop;
+					__vertexBufferData[2] = uvWidth;
+					__vertexBufferData[3] = uvHeight * uvTop;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE + 1] = renderedTop;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE + 4] = uvHeight * uvTop;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE + 3] = uvHeight * uvTop;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 2] = renderedWidth;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 3] = uvWidth;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 2] = uvWidth;
 
 					// middle <4-5-0> <0-5-1>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4] = renderedWidth;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 1] = renderedTop + renderedCenterY;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 3] = uvWidth;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 4] = uvHeight * (uvTop + uvCenterY);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 2] = uvWidth;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 3] = uvHeight * (uvTop + uvCenterY);
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 5 + 1] = renderedTop + renderedCenterY;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 5 + 4] = uvHeight * (uvTop + uvCenterY);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 5 + 3] = uvHeight * (uvTop + uvCenterY);
 
 					// bottom <6-7-4> <4-7-5>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6] = renderedWidth;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 1] = height;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 3] = uvWidth;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 4] = uvHeight;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 2] = uvWidth;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 3] = uvHeight;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 7 + 1] = height;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 7 + 4] = uvHeight;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 7 + 3] = uvHeight;
 
 					__vertexBuffer = context.createVertexBuffer(8, VERTEX_BUFFER_STRIDE);
 				}
@@ -1842,32 +1842,32 @@ class BitmapData implements IBitmapDrawable
 					// top left <0-1-2> <2-1-3>
 					__vertexBufferData[0] = renderedLeft;
 					__vertexBufferData[1] = renderedHeight;
-					__vertexBufferData[3] = uvWidth * uvLeft;
-					__vertexBufferData[4] = uvHeight;
+					__vertexBufferData[2] = uvWidth * uvLeft;
+					__vertexBufferData[3] = uvHeight;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE + 1] = renderedHeight;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE + 4] = uvHeight;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE + 3] = uvHeight;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 2] = renderedLeft;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 3] = uvWidth * uvLeft;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 2] = uvWidth * uvLeft;
 
 					// top center <4-0-5> <5-0-2>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4] = renderedLeft + renderedCenterX;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 1] = renderedHeight;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 3] = uvWidth * (uvLeft + uvCenterX);
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 4] = uvHeight;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 2] = uvWidth * (uvLeft + uvCenterX);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 4 + 3] = uvHeight;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 5] = renderedLeft + renderedCenterX;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 5 + 3] = uvWidth * (uvLeft + uvCenterX);
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 5 + 2] = uvWidth * (uvLeft + uvCenterX);
 
 					// top right <6-4-7> <7-4-5>
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6] = width;
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 1] = renderedHeight;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 3] = uvWidth;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 4] = uvHeight;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 2] = uvWidth;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 6 + 3] = uvHeight;
 
 					__vertexBufferData[VERTEX_BUFFER_STRIDE * 7] = width;
-					__vertexBufferData[VERTEX_BUFFER_STRIDE * 7 + 3] = uvWidth;
+					__vertexBufferData[VERTEX_BUFFER_STRIDE * 7 + 2] = uvWidth;
 
 					__vertexBuffer = context.createVertexBuffer(8, VERTEX_BUFFER_STRIDE);
 				}
@@ -1883,14 +1883,14 @@ class BitmapData implements IBitmapDrawable
 
 				__vertexBufferData[0] = width;
 				__vertexBufferData[1] = height;
-				__vertexBufferData[3] = uvWidth;
-				__vertexBufferData[4] = uvHeight;
+				__vertexBufferData[2] = uvWidth;
+				__vertexBufferData[3] = uvHeight;
 				__vertexBufferData[VERTEX_BUFFER_STRIDE + 1] = height;
-				__vertexBufferData[VERTEX_BUFFER_STRIDE + 4] = uvHeight;
+				__vertexBufferData[VERTEX_BUFFER_STRIDE + 3] = uvHeight;
 				__vertexBufferData[VERTEX_BUFFER_STRIDE * 2] = width;
-				__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 3] = uvWidth;
+				__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 2] = uvWidth;
 
-				__vertexBuffer = context.createVertexBuffer(3, VERTEX_BUFFER_STRIDE);
+				__vertexBuffer = context.createVertexBuffer(4, VERTEX_BUFFER_STRIDE);
 			}
 
 			// for (i in 0...4) {
@@ -3236,16 +3236,16 @@ class BitmapData implements IBitmapDrawable
 
 			__vertexBufferData[0] = width;
 			__vertexBufferData[1] = height;
-			__vertexBufferData[3] = uvX + uvWidth;
-			__vertexBufferData[4] = uvY + uvHeight;
+			__vertexBufferData[2] = uvX + uvWidth;
+			__vertexBufferData[3] = uvY + uvHeight;
 			__vertexBufferData[VERTEX_BUFFER_STRIDE + 1] = height;
-			__vertexBufferData[VERTEX_BUFFER_STRIDE + 3] = uvX;
-			__vertexBufferData[VERTEX_BUFFER_STRIDE + 4] = uvY + uvHeight;
+			__vertexBufferData[VERTEX_BUFFER_STRIDE + 2] = uvX;
+			__vertexBufferData[VERTEX_BUFFER_STRIDE + 3] = uvY + uvHeight;
 			__vertexBufferData[VERTEX_BUFFER_STRIDE * 2] = width;
-			__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 3] = uvX + uvWidth;
-			__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 4] = uvY;
-			__vertexBufferData[VERTEX_BUFFER_STRIDE * 3 + 3] = uvX;
-			__vertexBufferData[VERTEX_BUFFER_STRIDE * 3 + 4] = uvY;
+			__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 2] = uvX + uvWidth;
+			__vertexBufferData[VERTEX_BUFFER_STRIDE * 2 + 3] = uvY;
+			__vertexBufferData[VERTEX_BUFFER_STRIDE * 3 + 2] = uvX;
+			__vertexBufferData[VERTEX_BUFFER_STRIDE * 3 + 3] = uvY;
 
 			__vertexBuffer.uploadFromTypedArray(__vertexBufferData);
 		}
