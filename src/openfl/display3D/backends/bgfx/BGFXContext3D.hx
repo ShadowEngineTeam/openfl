@@ -107,6 +107,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private var __presentVertexBuffer:VertexBuffer3D;
 	@:noCompletion private var __presentIndexBuffer:IndexBuffer3D;
 	@:noCompletion private var __presenting:Bool = false;
+	@:noCompletion private var __savedDrawState:Context3DState = new Context3DState();
+	@:noCompletion private var __savedDrawSamplers:Array<SamplerState> = [];
 	@:noCompletion private var __flushingFrame:Bool = false;
 	@:noCompletion private var __awaitForPresent:Bool = false;
 	@:noCompletion private var __copyProgram:Program3D;
@@ -1250,11 +1252,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		setTextures.resize(0);
 
 		var state = parent.__state;
-		var blendSourceRGB = state.blendSourceRGBFactor;
-		var blendDestinationRGB = state.blendDestinationRGBFactor;
-		var blendSourceAlpha = state.blendSourceAlphaFactor;
-		var blendDestinationAlpha = state.blendDestinationAlphaFactor;
 		var blendEquation = __blendEquation;
+		__saveDrawState(state);
 
 		setProgram(__presentProgram);
 
@@ -1272,10 +1271,104 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		setVertexBufferAt(BGFXAttrib.TEXCOORD0, __presentVertexBuffer, 3, Context3DVertexBufferFormat.FLOAT_2);
 		drawTriangles(__presentIndexBuffer);
 
-		setBlendFactorsSeparate(blendSourceRGB, blendDestinationRGB, blendSourceAlpha, blendDestinationAlpha);
+		__restoreDrawState(state);
 		__blendEquation = blendEquation;
+		setTextures.resize(0);
 
 		__presenting = false;
+	}
+
+	@:noCompletion private function __saveDrawState(state:Context3DState):Void
+	{
+		var saved = __savedDrawState;
+		saved.program = state.program;
+		saved.shader = state.shader;
+		saved.blendSourceRGBFactor = state.blendSourceRGBFactor;
+		saved.blendDestinationRGBFactor = state.blendDestinationRGBFactor;
+		saved.blendSourceAlphaFactor = state.blendSourceAlphaFactor;
+		saved.blendDestinationAlphaFactor = state.blendDestinationAlphaFactor;
+		saved.colorMaskRed = state.colorMaskRed;
+		saved.colorMaskGreen = state.colorMaskGreen;
+		saved.colorMaskBlue = state.colorMaskBlue;
+		saved.colorMaskAlpha = state.colorMaskAlpha;
+		saved.culling = state.culling;
+		saved.depthMask = state.depthMask;
+		saved.depthCompareMode = state.depthCompareMode;
+		saved.stencilTriangleFace = state.stencilTriangleFace;
+		saved.stencilCompareMode = state.stencilCompareMode;
+		saved.stencilPass = state.stencilPass;
+		saved.stencilDepthFail = state.stencilDepthFail;
+		saved.stencilFail = state.stencilFail;
+		saved.stencilReferenceValue = state.stencilReferenceValue;
+		saved.stencilReadMask = state.stencilReadMask;
+		saved.stencilWriteMask = state.stencilWriteMask;
+		saved.scissorEnabled = state.scissorEnabled;
+		saved.scissorRectangle.copyFrom(state.scissorRectangle);
+		saved.textures.resize(0);
+		saved.samplerStates.resize(0);
+
+		for (i => tex in state.textures)
+			saved.textures[i] = tex;
+
+		for (i => samp in state.samplerStates)
+		{
+			if (samp == null)
+			{
+				saved.samplerStates[i] = null;
+				continue;
+			}
+
+			if (__savedDrawSamplers[i] == null) __savedDrawSamplers[i] = new SamplerState();
+			__savedDrawSamplers[i].copyFrom(samp);
+			saved.samplerStates[i] = __savedDrawSamplers[i];
+		}
+	}
+
+	@:noCompletion private function __restoreDrawState(state:Context3DState):Void
+	{
+		var saved = __savedDrawState;
+		state.program = saved.program;
+		state.shader = saved.shader;
+		state.blendSourceRGBFactor = saved.blendSourceRGBFactor;
+		state.blendDestinationRGBFactor = saved.blendDestinationRGBFactor;
+		state.blendSourceAlphaFactor = saved.blendSourceAlphaFactor;
+		state.blendDestinationAlphaFactor = saved.blendDestinationAlphaFactor;
+		state.colorMaskRed = saved.colorMaskRed;
+		state.colorMaskGreen = saved.colorMaskGreen;
+		state.colorMaskBlue = saved.colorMaskBlue;
+		state.colorMaskAlpha = saved.colorMaskAlpha;
+		state.culling = saved.culling;
+		state.depthMask = saved.depthMask;
+		state.depthCompareMode = saved.depthCompareMode;
+		state.stencilTriangleFace = saved.stencilTriangleFace;
+		state.stencilCompareMode = saved.stencilCompareMode;
+		state.stencilPass = saved.stencilPass;
+		state.stencilDepthFail = saved.stencilDepthFail;
+		state.stencilFail = saved.stencilFail;
+		state.stencilReferenceValue = saved.stencilReferenceValue;
+		state.stencilReadMask = saved.stencilReadMask;
+		state.stencilWriteMask = saved.stencilWriteMask;
+		state.scissorEnabled = saved.scissorEnabled;
+		state.scissorRectangle.copyFrom(saved.scissorRectangle);
+		state.textures.resize(0);
+
+		for (i => tex in saved.textures)
+			state.textures[i] = tex;
+
+		state.samplerStates.resize(saved.samplerStates.length);
+
+		for (i => samp in state.samplerStates)
+		{
+			if (samp == null) state.samplerStates[i] = null;
+			else if (state.samplerStates[i] == null) state.samplerStates[i] = samp.clone();
+			else
+				state.samplerStates[i].copyFrom(samp);
+		}
+
+		saved.program = null;
+		saved.shader = null;
+		saved.textures.resize(0);
+		saved.samplerStates.resize(0);
 	}
 
 	public function setRenderToTexture(texture:TextureBase, enableDepthAndStencil:Bool = false, antiAlias:Int = 0, surfaceSelector:Int = 0):Void
