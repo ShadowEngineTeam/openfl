@@ -2357,6 +2357,11 @@ class Stage extends DisplayObjectContainer implements IModule
 	{
 		if (this.window == null || this.window != window) return;
 
+		#if android
+		// Closing a native dialog can restore focus without a Lime window activation.
+		__cacheRedrawFrames = 2;
+		#end
+
 		#if !desktop
 		// TODO: Is this needed?
 		__renderDirty = true;
