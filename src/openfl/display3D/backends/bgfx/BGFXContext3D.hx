@@ -115,6 +115,11 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private var __scaledBackBufferWidth(get, never):Int;
 	@:noCompletion private var __scaledBackBufferHeight(get, never):Int;
 
+	@:noCompletion public var __totalPendingDestroySize:Int = 0;
+
+	// Around almost 128MB is the queue limit
+	@:noCompletion private static inline var MAX_TOTAL_PENDING_DESTROY_SIZE:Int = 128 * 1024 * 1024;
+
 	// Def gotta move these to a shader class but so lazy to do dat
 	@:noCompletion private static inline var PRESENT_VERTEX_SOURCE:String = "
 		attribute vec4 openfl_Position;
@@ -338,7 +343,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		// Workaround for if we ran out of views.
 		// Store the current frame's work in our back buffer texture, not the screen.
 		// The views are now reset so we continue the other half and slap it ontop of out backbuffer texture then onto screen.
-		if (__nextViewId >= __maxViews - 1 && !__flushingFrame) __flushFrame();
+		if ((__nextViewId >= __maxViews - 1 || __totalPendingDestroySize >= MAX_TOTAL_PENDING_DESTROY_SIZE)
+			&& !__flushingFrame) __flushFrame();
 
 		return __nextViewId++;
 	}
@@ -364,6 +370,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private function __endFrame(flags:Int):Void
 	{
 		bgfx.frame(flags);
+		__totalPendingDestroySize = 0;
 
 		BGFXUniformCache.reset();
 		setTextures.resize(0);
@@ -409,8 +416,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 				if (__backBufferTexture != null) __backBufferTexture.dispose();
 				if (__frontBufferTexture != null) __frontBufferTexture.dispose();
 
-				__backBufferTexture = createRectangleTexture(width, height, RGBA, true);
-				__frontBufferTexture = createRectangleTexture(width, height, RGBA, true);
+				__backBufferTexture = new RectangleTexture(parent, width, height, Context3DTextureFormat.RGBA, true, true);
+				__frontBufferTexture = new RectangleTexture(parent, width, height, Context3DTextureFormat.RGBA, true, true);
 
 				if (__stage3D.__vertexBuffer == null)
 				{
@@ -1027,6 +1034,20 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		return __drawCopy(dst, src, width, height);
 	}
 
+	@:noCompletion public function __clearRenderTarget(framebuffer:BGFXFrameBuffer, width:Int, height:Int):Void
+	{
+		var clearView = __getFreeViewID();
+		bgfx.setViewMode(clearView, BGFXViewMode.SEQUENTIAL);
+		bgfx.setViewFrameBuffer(clearView, framebuffer);
+		bgfx.setViewRect(clearView, 0, 0, width, height);
+		bgfx.setViewClear(clearView, bgfx.CLEAR_COLOR, 0, 1.0, 0);
+		bgfx.touch(clearView);
+
+		BGFXUniformCache.reset();
+		setTextures.resize(0);
+		__submitProgramUniforms();
+	}
+
 	@:noCompletion public function __copyRenderTarget(target:TextureBase, width:Int, height:Int):Bool
 	{
 		return __drawCopy(target, parent.__state.renderToTexture != null ? parent.__state.renderToTexture : __backBufferTexture, width, height);
@@ -1159,7 +1180,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 		if (__backBufferTexture != null) __backBufferTexture.dispose();
 
-		__backBufferTexture = createRectangleTexture(scaledWidth, scaledHeight, RGBA, true);
+		__backBufferTexture = new RectangleTexture(parent, scaledWidth, scaledHeight, Context3DTextureFormat.RGBA, true, true);
 
 		parent.__state.__primaryBGFXFramebuffer = __backBufferTexture.__getFramebuffer(parent.__state.backBufferEnableDepthAndStencil, __backBufferAntiAlias,
 			0);

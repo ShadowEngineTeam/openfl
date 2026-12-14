@@ -53,6 +53,8 @@ class TextureBase extends EventDispatcher
 	@:noCompletion private var __internalFormat:Int;
 	@:noCompletion private var __memoryUsage:Int;
 	@:noCompletion private var __optimizeForRenderToTexture:Bool;
+	@:noCompletion private var __optimizeForBackbuffer:Bool;
+	@:noCompletion private var __bgfxNeedsClear:Bool = false;
 	@:noCompletion private var __premultiplyAlpha:Bool;
 	@:noCompletion private var __samplerState:SamplerState;
 	@:noCompletion private var __streamingLevels:Int;
@@ -126,6 +128,8 @@ class TextureBase extends EventDispatcher
 		{
 			bgfx.destroyTexture(__textureID);
 			__textureID = null;
+			// Approximate the queued GPU allocation using RGBA bytes.
+			__context.__queueTextureDestroy(__width * __height * 4);
 		}
 	}
 
@@ -164,8 +168,9 @@ class TextureBase extends EventDispatcher
 
 				__textureFlags = bgfx.TEXTURE_RT | bgfx.TEXTURE_BLIT_DST;
 
+				__bgfxNeedsClear = !__optimizeForBackbuffer;
 				__textureID = bgfx.createTexture2D(__width, __height, false, 1, __internalFormat, __textureFlags,
-					__createBlankTexture(__width, __height, __internalFormat));
+					__bgfxNeedsClear ? null : __createBlankTexture(__width, __height, __internalFormat));
 			}
 
 			if (__textureID == null)
@@ -184,6 +189,11 @@ class TextureBase extends EventDispatcher
 
 			__framebuffer = bgfx.createFrameBufferFromTextures(textures, false);
 			if (__framebuffer == null) Log.warn('Failed to create a ${__width}x${__height} frame buffer');
+			else if (__bgfxNeedsClear)
+			{
+				__bgfxNeedsClear = false;
+				__context.__clearRenderTarget(__framebuffer, __width, __height);
+			}
 		}
 
 		return __framebuffer;
@@ -371,11 +381,14 @@ class TextureBase extends EventDispatcher
 			&& __textureID != null)
 		{
 			bgfx.updateTexture2D(__textureID, 0, 0, 0, 0, width, height, bgfx.copy(data));
+			if (data != null) __bgfxNeedsClear = false;
 		}
 		else
 		{
+			var isRenderTarget = __textureFlags & bgfx.TEXTURE_RT != 0;
+			__bgfxNeedsClear = data == null && isRenderTarget && !__optimizeForBackbuffer;
 			__textureID = bgfx.createTexture2D(width, height, false, 1, format, __textureFlags,
-				data != null ? bgfx.copy(data) : (__textureFlags & bgfx.TEXTURE_RT != 0 ? __createBlankTexture(width, height, format) : null));
+				data != null ? bgfx.copy(data) : (isRenderTarget && !__bgfxNeedsClear ? __createBlankTexture(width, height, format) : null));
 
 			__memoryWidth = width;
 			__memoryHeight = height;
