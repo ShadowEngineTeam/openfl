@@ -34,6 +34,10 @@ class ApplicationMain
 
 		lime.system.System.__registerEntryPoint("::APP_FILE::", create);
 
+		#if lime_bgfx_verbose_logging
+		lime.system.System.setHint("LIME_BGFX_VERBOSE_LOGGING", "1");
+		#end
+
 		create(null);
 	}
 
@@ -112,6 +116,22 @@ class ApplicationMain
 
 		app.createWindow(attributes);
 		::end::
+
+		#if (lime_bgfx && sys && !emscripten)
+		final rendererType = lime.graphics.bgfx.BGFX.context != null ? lime.graphics.bgfx.BGFX.getRendererType() : lime.graphics.bgfx.BGFXRendererType.NOOP;
+		final storage = lime.system.System.applicationStorageDirectory;
+		if (storage != null && rendererType != OPENGL && rendererType != OPENGLES && rendererType != NOOP)
+		{
+			final rendererName = lime.graphics.bgfx.BGFX.getRendererName(rendererType);
+			final path = haxe.io.Path.join([storage, "bgfx-cache", rendererName]);
+			try
+			{
+				sys.FileSystem.createDirectory(path);
+				lime.system.System.setHint("LIME_BGFX_CACHE_PATH", path);
+			}
+			catch (e:Dynamic) {}
+		}
+		#end
 
 		var preloader = getPreloader();
 		app.preloader.onProgress.add (function(loaded, total)

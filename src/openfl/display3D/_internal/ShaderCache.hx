@@ -148,8 +148,8 @@ class ShaderCache
 		#if emscripten
 		return __withMemoryCache(() -> __memoryBinaryCache.exists(key) && __memorySamplerCache.exists(key));
 		#else
-		var path = __getPath(key);
-		var samplersPath = __getPath(key, "samplers");
+		var path = getCachePath(key);
+		var samplersPath = getCachePath(key, "samplers");
 		if (path == null || samplersPath == null) return false;
 
 		try
@@ -187,7 +187,7 @@ class ShaderCache
 		copy.blit(0, cached, 0, cached.length);
 		return copy;
 		#else
-		var path = __getPath(key);
+		var path = getCachePath(key);
 		if (path == null) return null;
 
 		try
@@ -232,7 +232,7 @@ class ShaderCache
 			copy.set(name, slot);
 		return copy;
 		#else
-		var path = __getPath(key, "samplers");
+		var path = getCachePath(key, "samplers");
 		if (path == null) return null;
 
 		try
@@ -283,8 +283,8 @@ class ShaderCache
 			return true;
 		});
 		#else
-		var path = __getPath(key);
-		var samplersPath = __getPath(key, "samplers");
+		var path = getCachePath(key);
+		var samplersPath = getCachePath(key, "samplers");
 		if (path == null || samplersPath == null) return;
 
 		try
@@ -329,7 +329,7 @@ class ShaderCache
 	}
 	#end
 
-	@:noCompletion private static function __getPath(key:String, extension:String = "bin"):Null<String>
+	public static dynamic function getCachePath(key:String, extension:String = "bin"):Null<String>
 	{
 		#if sys
 		if (__directory == null)
