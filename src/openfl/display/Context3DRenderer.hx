@@ -774,18 +774,7 @@ class Context3DRenderer extends DisplayObjectRenderer
 
 		if (__defaultRenderTarget == null)
 		{
-			#if openfl_dpi_aware
 			__scissorRectangle.setTo(__offsetX, __offsetY, __displayWidth, __displayHeight);
-			#else
-			if (__context3D.__backBufferWantsBestResolution)
-			{
-				__scissorRectangle.setTo(__offsetX / __pixelRatio, __offsetY / __pixelRatio, __displayWidth / __pixelRatio, __displayHeight / __pixelRatio);
-			}
-			else
-			{
-				__scissorRectangle.setTo(__offsetX, __offsetY, __displayWidth, __displayHeight);
-			}
-			#end
 			__context3D.setScissorRectangle(__scissorRectangle);
 
 			__upscaled = (__worldTransform.a != 1 || __worldTransform.d != 1);
@@ -833,18 +822,7 @@ class Context3DRenderer extends DisplayObjectRenderer
 		}
 		else
 		{
-			#if openfl_dpi_aware
 			__scissorRectangle.setTo(__offsetX, __offsetY, __displayWidth, __displayHeight);
-			#else
-			if (__context3D.__backBufferWantsBestResolution)
-			{
-				__scissorRectangle.setTo(__offsetX / __pixelRatio, __offsetY / __pixelRatio, __displayWidth / __pixelRatio, __displayHeight / __pixelRatio);
-			}
-			else
-			{
-				__scissorRectangle.setTo(__offsetX, __offsetY, __displayWidth, __displayHeight);
-			}
-			#end
 			__context3D.setScissorRectangle(__scissorRectangle);
 
 			// __upscaled = (__worldTransform.a != 1 || __worldTransform.d != 1);
@@ -1008,15 +986,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 			var y = Math.fround(clipRect.y);
 			var width = (clipRect.width > 0 ? Math.fround(clipRect.right) - x : 0);
 			var height = (clipRect.height > 0 ? Math.fround(clipRect.bottom) - y : 0);
-			#if !openfl_dpi_aware
-			if (__context3D.__backBufferWantsBestResolution)
-			{
-				x /= __pixelRatio;
-				y /= __pixelRatio;
-				width /= __pixelRatio;
-				height /= __pixelRatio;
-			}
-			#end
 
 			if (width < 0) width = 0;
 			if (height < 0) height = 0;

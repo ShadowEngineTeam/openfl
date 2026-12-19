@@ -390,14 +390,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	public function configureBackBuffer(width:Int, height:Int, antiAlias:Int, enableDepthAndStencil:Bool = true, wantsBestResolution:Bool = false,
 			wantsBestResolutionOnBrowserZoom:Bool = false):Void
 	{
-		#if !openfl_dpi_aware
-		if (wantsBestResolution)
-		{
-			width = Math.round(width * parent.__stage.window.scale);
-			height = Math.round(height * parent.__stage.window.scale);
-		}
-		#end
-
 		__backBufferAntiAlias = antiAlias;
 		parent.__state.backBufferEnableDepthAndStencil = enableDepthAndStencil;
 		parent.__backBufferWantsBestResolution = wantsBestResolution;
@@ -425,13 +417,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 					__stage3D.__vertexBuffer = createVertexBuffer(4, 5);
 				}
 
-				#if openfl_dpi_aware
 				var scaledWidth = width;
 				var scaledHeight = height;
-				#else
-				var scaledWidth = wantsBestResolution ? width : Std.int(width * parent.__stage.window.scale);
-				var scaledHeight = wantsBestResolution ? height : Std.int(height * parent.__stage.window.scale);
-				#end
 				var vertexData:Array<Float> = [
 					scaledWidth,
 					scaledHeight,
@@ -1596,16 +1583,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		var scissorWidth = Std.int(parent.__state.scissorRectangle.width);
 		var scissorHeight = Std.int(parent.__state.scissorRectangle.height);
 
-		#if !openfl_dpi_aware
-		if (parent.__backBufferWantsBestResolution)
-		{
-			scissorX = Std.int(parent.__state.scissorRectangle.x * parent.__stage.window.scale);
-			scissorY = Std.int(parent.__state.scissorRectangle.y * parent.__stage.window.scale);
-			scissorWidth = Std.int(parent.__state.scissorRectangle.width * parent.__stage.window.scale);
-			scissorHeight = Std.int(parent.__state.scissorRectangle.height * parent.__stage.window.scale);
-		}
-		#end
-
 		// bgfx measures a scissor from the top of the target, but where the origin is at the bottom left, as on OpenGL,
 		// openfl draws into textures bottom up, so their rows start at the bottom
 		final target = parent.__state.renderToTexture;
@@ -1738,13 +1715,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			{
 				var scaledBackBufferWidth = parent.backBufferWidth;
 				var scaledBackBufferHeight = parent.backBufferHeight;
-				#if !openfl_dpi_aware
-				if (__stage3D == null && !parent.__backBufferWantsBestResolution)
-				{
-					scaledBackBufferWidth = Std.int(parent.backBufferWidth * parent.__stage.window.scale);
-					scaledBackBufferHeight = Std.int(parent.backBufferHeight * parent.__stage.window.scale);
-				}
-				#end
 				var x = __stage3D == null ? 0 : Std.int(__stage3D.x);
 				var y = Std.int((parent.__stage.window.height * parent.__stage.window.scale) - scaledBackBufferHeight - (__stage3D == null ? 0 : __stage3D.y));
 				__setDrawViewRect(x, y, scaledBackBufferWidth, scaledBackBufferHeight);
@@ -1983,22 +1953,14 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 	@:noCompletion private function get___scaledBackBufferWidth():Int
 	{
-		#if !openfl_dpi_aware
-		if (__stage3D == null && !parent.__backBufferWantsBestResolution) return Std.int(parent.backBufferWidth * parent.__stage.window.scale);
-		#else
 		// The stage renders into a texture shrunk by Stage.renderScale, which the present pass stretches to the window
 		if (__stage3D == null) return Std.int(parent.backBufferWidth * parent.__stage.renderScale);
-		#end
 		return parent.backBufferWidth;
 	}
 
 	@:noCompletion private function get___scaledBackBufferHeight():Int
 	{
-		#if !openfl_dpi_aware
-		if (__stage3D == null && !parent.__backBufferWantsBestResolution) return Std.int(parent.backBufferHeight * parent.__stage.window.scale);
-		#else
 		if (__stage3D == null) return Std.int(parent.backBufferHeight * parent.__stage.renderScale);
-		#end
 		return parent.backBufferHeight;
 	}
 }

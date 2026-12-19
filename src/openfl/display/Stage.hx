@@ -256,16 +256,9 @@ class Stage extends DisplayObjectContainer implements IModule
 	public var color(get, set):Null<Int>;
 
 	/**
-		Specifies the effective pixel scaling factor of the stage. This
-		value is 1 on standard screens and HiDPI (Retina display)
-		screens. When the stage is rendered on HiDPI screens the pixel
-		resolution is doubled; even if the stage scaling mode is set to
-		`StageScaleMode.NO_SCALE`. `Stage.stageWidth` and `Stage.stageHeight`
-		continue to be reported in classic pixel units.
-
-		Compiling with `openfl_dpi_aware` reports `Stage.stageWidth` and
-		`Stage.stageHeight` in device pixels instead, leaving nothing for this
-		value to describe, so it is always 1.
+		Specifies the effective pixel scaling factor of the stage. `Stage.stageWidth`
+		and `Stage.stageHeight` are reported in device pixels, leaving nothing for
+		this value to describe, so it is always 1.
 	**/
 	public var contentsScaleFactor(get, never):Float;
 
@@ -925,7 +918,7 @@ class Stage extends DisplayObjectContainer implements IModule
 		this.window = window;
 		this.color = color;
 
-		__contentsScaleFactor = #if openfl_dpi_aware 1.0 #else window.scale #end;
+		__contentsScaleFactor = 1.0;
 		__wasFullscreen = window.fullscreen;
 
 		__resize();
@@ -1058,11 +1051,7 @@ class Stage extends DisplayObjectContainer implements IModule
 			case BGFX:
 				#if !disable_cffi
 				context3D = new Context3D(this);
-				#if openfl_dpi_aware
 				context3D.configureBackBuffer(Std.int(window.width * window.scale), Std.int(window.height * window.scale), 0, true, true, true);
-				#else
-				context3D.configureBackBuffer(stageWidth, stageHeight, 0, true, true, true);
-				#end
 				context3D.present();
 				__renderer = new Context3DRenderer(context3D);
 				#end
@@ -1079,7 +1068,7 @@ class Stage extends DisplayObjectContainer implements IModule
 		{
 			__renderer.__clear();
 			__renderer.__allowSmoothing = (quality != LOW);
-			__renderer.__pixelRatio = #if (openfl_disable_hdpi || openfl_dpi_aware) 1 #else window.scale #end;
+			__renderer.__pixelRatio = 1;
 			__renderer.__worldTransform = __displayMatrix;
 			__renderer.__stage = this;
 			__renderer.__resize(windowWidth, windowHeight);
@@ -1939,11 +1928,7 @@ class Stage extends DisplayObjectContainer implements IModule
 
 		if (deltaMode == PIXELS)
 		{
-			#if openfl_dpi_aware
 			__onMouseWheel(deltaX * __inputScale, deltaY * __inputScale, deltaMode);
-			#else
-			__onMouseWheel(deltaX, deltaY, deltaMode);
-			#end
 		}
 		else
 		{
@@ -3326,15 +3311,8 @@ class Stage extends DisplayObjectContainer implements IModule
 		{
 			if (__logicalWidth == 0 || __logicalHeight == 0 || scaleMode == NO_SCALE || windowWidth == 0 || windowHeight == 0)
 			{
-				#if openfl_dpi_aware
 				stageWidth = windowWidth;
 				stageHeight = windowHeight;
-				#else
-				stageWidth = Math.round(windowWidth / window.scale);
-				stageHeight = Math.round(windowHeight / window.scale);
-
-				__displayMatrix.scale(window.scale, window.scale);
-				#end
 
 				__displayRect.setTo(0, 0, stageWidth, stageHeight);
 			}
@@ -3373,11 +3351,7 @@ class Stage extends DisplayObjectContainer implements IModule
 
 		if (context3D != null)
 		{
-			#if openfl_dpi_aware
 			context3D.configureBackBuffer(Std.int(window.width * window.scale), Std.int(window.height * window.scale), 0, true, true, true);
-			#else
-			context3D.configureBackBuffer(stageWidth, stageHeight, 0, true, true, true);
-			#end
 		}
 
 		for (stage3D in stage3Ds)
@@ -3711,11 +3685,7 @@ class Stage extends DisplayObjectContainer implements IModule
 
 	@:noCompletion private function get_fullScreenHeight():UInt
 	{
-		#if openfl_dpi_aware
 		return Math.ceil(window.display.currentMode.height * window.scale);
-		#else
-		return window.display.currentMode.height;
-		#end
 	}
 
 	@:noCompletion private function get_fullScreenSourceRect():Rectangle
@@ -3744,11 +3714,7 @@ class Stage extends DisplayObjectContainer implements IModule
 
 	@:noCompletion private function get_fullScreenWidth():UInt
 	{
-		#if openfl_dpi_aware
 		return Math.ceil(window.display.currentMode.width * window.scale);
-		#else
-		return window.display.currentMode.width;
-		#end
 	}
 
 	@:noCompletion private override function set_height(value:Float):Float

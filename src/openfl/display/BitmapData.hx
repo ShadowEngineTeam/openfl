@@ -964,7 +964,7 @@ class BitmapData implements IBitmapDrawable
 				__renderer.setShader(@:privateAccess __renderer.__defaultShader);
 			}
 			__renderer.__allowSmoothing = smoothing;
-			__renderer.__pixelRatio = #if (openfl_disable_hdpi || openfl_dpi_aware) 1 #else Lib.current.stage.window.scale #end;
+			__renderer.__pixelRatio = 1;
 			__renderer.__overrideBlendMode = blendMode;
 
 			__renderer.__worldTransform = transform;
@@ -3138,15 +3138,6 @@ class BitmapData implements IBitmapDrawable
 				var y = Math.floor(rect.y);
 				var width = (rect.width > 0 ? Math.ceil(rect.right) - x : 0);
 				var height = (rect.height > 0 ? Math.ceil(rect.bottom) - y : 0);
-				#if !openfl_dpi_aware
-				if (context.__backBufferWantsBestResolution)
-				{
-					x = Math.floor(rect.x / context.__stage.window.scale);
-					y = Math.floor(rect.y / context.__stage.window.scale);
-					width = (rect.width > 0 ? Math.ceil(rect.right / context.__stage.window.scale) - x : 0);
-					height = (rect.height > 0 ? Math.ceil(rect.bottom / context.__stage.window.scale) - y : 0);
-				}
-				#end
 				__fillRectRectangle.setTo(x, y, width, height);
 				context.setScissorRectangle(__fillRectRectangle);
 			}
