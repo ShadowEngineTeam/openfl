@@ -140,7 +140,28 @@ class BitmapData implements IBitmapDrawable
 
 		In Flash Player, this property is always `null`.
 	**/
+	#if emscripten
+	@:isVar public var image(get, null):Image;
+	private var __webPng:haxe.io.Bytes;
+
+	private function get_image():Image
+	{
+		// Once the image escapes, callers can edit it directly. Keep those pixels from then on.
+		if (__webPng != null)
+		{
+			if (image == null)
+			{
+				image = Image.fromBytes(__webPng);
+				if (image == null) return null;
+				image.premultiplied = true;
+			}
+			__webPng = null;
+		}
+		return image;
+	}
+	#else
 	public var image(default, null):Image;
+	#end
 
 	/**
 		Defines whether the bitmap image is readable. Hardware-only bitmap images
@@ -722,6 +743,9 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function dispose():Void
 	{
+		#if emscripten
+		__webPng = null;
+		#end
 		image = null;
 
 		width = 0;
@@ -783,6 +807,9 @@ class BitmapData implements IBitmapDrawable
 	**/
 	@:beta public function disposeImage():Void
 	{
+		#if emscripten
+		__webPng = null;
+		#end
 		readable = false;
 
 		if (__compressedDecoded)
@@ -2150,6 +2177,12 @@ class BitmapData implements IBitmapDrawable
 	{
 		if (!__isValid) return null;
 
+		#if emscripten
+		final png:haxe.io.Bytes = __webPng;
+		if (png != null && __texture != null && __textureContext == context.__context && __texture.__textureID != null)
+			return __texture;
+		#end
+
 		if (__texture == null || __textureContext != context.__context)
 		{
 			__textureContext = context.__context;
@@ -2193,6 +2226,15 @@ class BitmapData implements IBitmapDrawable
 
 			__textureWidth = textureImage.buffer.width;
 			__textureHeight = textureImage.buffer.height;
+
+			#if emscripten
+			// bgfx copied the pixels. Keep only the encoded PNG until a CPU read or context change.
+			if (png != null && readable && !isRenderTarget && __surface == null && __texture.__textureID != null)
+			{
+				image = null;
+				__webPng = png;
+			}
+			#end
 		}
 
 		if (!readable && image != null && !__compressedDecoded)
@@ -3139,6 +3181,13 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private inline function __fromBytes(bytes:ByteArray, rawAlpha:ByteArray = null, hardware:Bool = false):Void
 	{
 		__fromImage(Image.fromBytes(bytes), hardware);
+
+		#if emscripten
+		final source:haxe.io.Bytes = bytes;
+		if (readable && rawAlpha == null && width * height >= 1024 * 1024 && source.length < width * height
+			&& source.length >= 8 && source.getInt32(0) == 0x474E5089 && source.getInt32(4) == 0x0A1A0A0D)
+			__webPng = source.sub(0, source.length);
+		#end
 
 		if (rawAlpha != null)
 		{
