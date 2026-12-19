@@ -1255,7 +1255,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		setStencilReferenceValue(0, 0, 0);
 		setScissorRectangle(null);
 
-		setSamplerStateAt(0, CLAMP, NEAREST, MIPNONE);
+		setSamplerStateAt(0, CLAMP, parent.__stage.renderScale < 1 ? Context3DTextureFilter.LINEAR : Context3DTextureFilter.NEAREST, MIPNONE);
 		setTextureAt(0, __backBufferTexture);
 		setVertexBufferAt(BGFXAttrib.POSITION, __presentVertexBuffer, 0, Context3DVertexBufferFormat.FLOAT_3);
 		setVertexBufferAt(BGFXAttrib.TEXCOORD0, __presentVertexBuffer, 3, Context3DVertexBufferFormat.FLOAT_2);
@@ -1985,6 +1985,9 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	{
 		#if !openfl_dpi_aware
 		if (__stage3D == null && !parent.__backBufferWantsBestResolution) return Std.int(parent.backBufferWidth * parent.__stage.window.scale);
+		#else
+		// The stage renders into a texture shrunk by Stage.renderScale, which the present pass stretches to the window
+		if (__stage3D == null) return Std.int(parent.backBufferWidth * parent.__stage.renderScale);
 		#end
 		return parent.backBufferWidth;
 	}
@@ -1993,6 +1996,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	{
 		#if !openfl_dpi_aware
 		if (__stage3D == null && !parent.__backBufferWantsBestResolution) return Std.int(parent.backBufferHeight * parent.__stage.window.scale);
+		#else
+		if (__stage3D == null) return Std.int(parent.backBufferHeight * parent.__stage.renderScale);
 		#end
 		return parent.backBufferHeight;
 	}

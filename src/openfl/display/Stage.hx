@@ -573,6 +573,12 @@ class Stage extends DisplayObjectContainer implements IModule
 	public var quality(get, set):StageQuality;
 
 	/**
+		Renders the stage at this fraction of the window's resolution (0.1 to 1) and stretches it
+		to fill the window, for speed. The stage size and pointer positions shrink with it.
+	**/
+	public var renderScale(default, set):Float = 1;
+
+	/**
 		A value from the StageScaleMode class that specifies which scale mode to
 		use. The following are valid values:
 
@@ -1044,8 +1050,8 @@ class Stage extends DisplayObjectContainer implements IModule
 
 	@:noCompletion private function __createRenderer():Void
 	{
-		var windowWidth = Std.int(window.width * window.scale);
-		var windowHeight = Std.int(window.height * window.scale);
+		var windowWidth = Std.int(window.width * __inputScale);
+		var windowHeight = Std.int(window.height * __inputScale);
 
 		switch (window.context.type)
 		{
@@ -1053,7 +1059,7 @@ class Stage extends DisplayObjectContainer implements IModule
 				#if !disable_cffi
 				context3D = new Context3D(this);
 				#if openfl_dpi_aware
-				context3D.configureBackBuffer(windowWidth, windowHeight, 0, true, true, true);
+				context3D.configureBackBuffer(Std.int(window.width * window.scale), Std.int(window.height * window.scale), 0, true, true, true);
 				#else
 				context3D.configureBackBuffer(stageWidth, stageHeight, 0, true, true, true);
 				#end
@@ -1878,7 +1884,7 @@ class Stage extends DisplayObjectContainer implements IModule
 			default: MouseEvent.MOUSE_DOWN;
 		}
 
-		__onMouse(type, Std.int(x * window.scale), Std.int(y * window.scale), button);
+		__onMouse(type, Std.int(x * __inputScale), Std.int(y * __inputScale), button);
 
 		if (!showDefaultContextMenu && button == 2)
 		{
@@ -1891,11 +1897,11 @@ class Stage extends DisplayObjectContainer implements IModule
 		if (this.window == null || this.window != window) return;
 
 		#if openfl_always_dispatch_mouse_events
-		__onMouse(MouseEvent.MOUSE_MOVE, Std.int(x * window.scale), Std.int(y * window.scale), 0);
+		__onMouse(MouseEvent.MOUSE_MOVE, Std.int(x * __inputScale), Std.int(y * __inputScale), 0);
 		#else
 		__pendingMouseEvent = true;
-		__pendingMouseX = Std.int(x * window.scale);
-		__pendingMouseY = Std.int(y * window.scale);
+		__pendingMouseX = Std.int(x * __inputScale);
+		__pendingMouseY = Std.int(y * __inputScale);
 		#end
 	}
 
@@ -1917,7 +1923,7 @@ class Stage extends DisplayObjectContainer implements IModule
 			default: MouseEvent.MOUSE_UP;
 		}
 
-		__onMouse(type, Std.int(x * window.scale), Std.int(y * window.scale), button);
+		__onMouse(type, Std.int(x * __inputScale), Std.int(y * __inputScale), button);
 
 		if (!showDefaultContextMenu && button == 2)
 		{
@@ -1934,7 +1940,7 @@ class Stage extends DisplayObjectContainer implements IModule
 		if (deltaMode == PIXELS)
 		{
 			#if openfl_dpi_aware
-			__onMouseWheel(deltaX * window.scale, deltaY * window.scale, deltaMode);
+			__onMouseWheel(deltaX * __inputScale, deltaY * __inputScale, deltaMode);
 			#else
 			__onMouseWheel(deltaX, deltaY, deltaMode);
 			#end
@@ -3035,7 +3041,7 @@ class Stage extends DisplayObjectContainer implements IModule
 	@:noCompletion private function __onTouch(type:String, touch:Touch, isPrimaryTouchPoint:Bool):Void
 	{
 		var targetPoint = Point.__pool.get();
-		targetPoint.setTo(Math.round(touch.x * window.width * window.scale), Math.round(touch.y * window.height * window.scale));
+		targetPoint.setTo(Math.round(touch.x * window.width * __inputScale), Math.round(touch.y * window.height * __inputScale));
 		__displayMatrix.__transformInversePoint(targetPoint);
 
 		var touchX = targetPoint.x;
@@ -3294,8 +3300,8 @@ class Stage extends DisplayObjectContainer implements IModule
 		var cacheWidth = stageWidth;
 		var cacheHeight = stageHeight;
 
-		var windowWidth = Std.int(window.width * window.scale);
-		var windowHeight = Std.int(window.height * window.scale);
+		var windowWidth = Std.int(window.width * __inputScale);
+		var windowHeight = Std.int(window.height * __inputScale);
 
 		__displayMatrix.identity();
 
@@ -3368,7 +3374,7 @@ class Stage extends DisplayObjectContainer implements IModule
 		if (context3D != null)
 		{
 			#if openfl_dpi_aware
-			context3D.configureBackBuffer(windowWidth, windowHeight, 0, true, true, true);
+			context3D.configureBackBuffer(Std.int(window.width * window.scale), Std.int(window.height * window.scale), 0, true, true, true);
 			#else
 			context3D.configureBackBuffer(stageWidth, stageHeight, 0, true, true, true);
 			#end
@@ -3787,6 +3793,27 @@ class Stage extends DisplayObjectContainer implements IModule
 	@:noCompletion private function get_quality():StageQuality
 	{
 		return __quality;
+	}
+
+	@:noCompletion private var __inputScale(get, never):Float;
+
+	@:noCompletion private inline function get___inputScale():Float
+	{
+		return window.scale * renderScale;
+	}
+
+	@:noCompletion private function set_renderScale(value:Float):Float
+	{
+		value = value > 0.1 ? (value < 1 ? value : 1) : 0.1;
+
+		if (value != renderScale)
+		{
+			renderScale = value;
+
+			if (window != null) __resize();
+		}
+
+		return value;
 	}
 
 	@:noCompletion private function set_quality(value:StageQuality):StageQuality
