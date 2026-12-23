@@ -87,10 +87,14 @@ class DeviceRotation extends EventDispatcher
 		{
 			var sensors = Sensor.getSensors(GYRO);
 
-			if (sensors.length > 0)
+			for (sensor in sensors)
 			{
-				sensors[0].onUpdate.add(gyroscope_onUpdate);
-				supported = true;
+				if (sensor.open())
+				{
+					sensor.onUpdate.add(gyroscope_onUpdate);
+					supported = true;
+					break;
+				}
 			}
 
 			initialized = true;

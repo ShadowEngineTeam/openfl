@@ -112,10 +112,14 @@ class Accelerometer extends EventDispatcher
 		{
 			var sensors = Sensor.getSensors(ACCEL);
 
-			if (sensors.length > 0)
+			for (sensor in sensors)
 			{
-				sensors[0].onUpdate.add(accelerometer_onUpdate);
-				supported = true;
+				if (sensor.open())
+				{
+					sensor.onUpdate.add(accelerometer_onUpdate);
+					supported = true;
+					break;
+				}
 			}
 
 			initialized = true;
