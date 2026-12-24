@@ -874,12 +874,27 @@ class Context3D extends EventDispatcher
 		return __backend.createBCTexture(data);
 
 	/**
+		Same as `createBCTexture()`. Kept for code written for FunkinCrew's OpenFL.
+	**/
+	public function createS3TCTexture(data:ByteArray):BCTexture
+		return createBCTexture(data);
+
+	/**
 		Checks whether ASTC (Adaptive Scalable Texture Compression) is supported on this Context3D instance.
 
 		@return `true` if ASTC textures can be used on this device, `false` otherwise.
 	**/
 	public function isASTCSupported():Bool
 		return __backend.isASTCSupported();
+
+	/**
+		Checks whether the GPU supports S3TC (BC1-BC3) textures. Kept for code written
+		for FunkinCrew's OpenFL.
+
+		@return `true` if S3TC textures can be used on this device, `false` otherwise.
+	**/
+	public function isS3TCSupported():Bool
+		return (__bgfx.getCaps().formats[lime.graphics.bgfx.BGFXTextureFormat.BC1] & __bgfx.CAPS_FORMAT_TEXTURE_2D) != 0;
 
 	/**
 		Creates a MultiBufferTexture object, backed by one render target per requested format.

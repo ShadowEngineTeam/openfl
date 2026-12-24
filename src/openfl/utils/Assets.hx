@@ -42,6 +42,8 @@ import openfl.text.Font;
 @:access(openfl.utils.AssetLibrary)
 class Assets
 {
+	public static var allowCompressedTextures:Bool = true;
+
 	public static var allowHardwareTextures:Bool = true;
 
 	public static var cache:IAssetCache = new AssetCache();
@@ -107,11 +109,13 @@ class Assets
 
 		@param	id		The ID or asset path for the bitmap
 		@param	useCache		(Optional) Whether to allow use of the asset cache (Default: true)
+		@param	allowCompressedTextures		(Optional) Whether to allow ASTC/BC textures to be used (Default: true)
+		@param	allowHardwareTextures		(Optional) Wether to allow hardware textures to be used (Default: true)
 		@return		A new BitmapData object
 
 		@see [Working with bitmap assets](https://books.openfl.org/openfl-developers-guide/working-with-bitmaps/working-with-bitmap-assets.html)
 	**/
-	public static function getBitmapData(id:String, useCache:Bool = true):BitmapData
+	public static function getBitmapData(id:String, useCache:Bool = true, allowCompressedTextures:Bool = true, allowHardwareTextures:Bool = true):BitmapData
 	{
 		if (useCache && cache.enabled && cache.hasBitmapData(id))
 		{
@@ -124,7 +128,7 @@ class Assets
 		}
 
 		#if USING_GPU_TEXTURES
-		for (ext in backend.Paths.GPU_IMAGE_EXTS)
+		if (allowCompressedTextures && Assets.allowCompressedTextures) for (ext in backend.Paths.GPU_IMAGE_EXTS)
 		{
 			final textureName:String = haxe.io.Path.withoutExtension(id) + '.$ext';
 			if (Assets.exists('$textureName'))
@@ -495,12 +499,14 @@ class Assets
 
 		@param	id 		The ID or asset path for the asset
 		@param	useCache		(Optional) Whether to allow use of the asset cache (Default: true)
+		@param	allowCompressedTextures		(Optional) Whether to allow ASTC/BC textures to be used (Default: true)
 		@param	allowHardwareTextures		(Optional) Wether to allow hardware textures to be used (Default: true)
 		@return		Returns a Future<BitmapData>
 
 		@see [Working with bitmap assets](https://books.openfl.org/openfl-developers-guide/working-with-bitmaps/working-with-bitmap-assets.html)
 	**/
-	public static function loadBitmapData(id:String, useCache:Null<Bool> = true, allowHardwareTextures:Bool = true):Future<BitmapData>
+	public static function loadBitmapData(id:String, useCache:Null<Bool> = true, allowCompressedTextures:Bool = true,
+			allowHardwareTextures:Bool = true):Future<BitmapData>
 	{
 		if (useCache == null) useCache = true;
 
@@ -518,7 +524,7 @@ class Assets
 		}
 
 		#if USING_GPU_TEXTURES
-		for (ext in backend.Paths.GPU_IMAGE_EXTS)
+		if (allowCompressedTextures && Assets.allowCompressedTextures) for (ext in backend.Paths.GPU_IMAGE_EXTS)
 		{
 			final textureName:String = haxe.io.Path.withoutExtension(id) + '.$ext';
 			if (Assets.exists('$textureName'))
