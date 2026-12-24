@@ -524,39 +524,40 @@ class Assets
 		}
 
 		#if USING_GPU_TEXTURES
-		if (allowCompressedTextures && Assets.allowCompressedTextures) for (ext in backend.Paths.GPU_IMAGE_EXTS)
-		{
-			final textureName:String = haxe.io.Path.withoutExtension(id) + '.$ext';
-			if (Assets.exists('$textureName'))
+		if (allowCompressedTextures && Assets.allowCompressedTextures)
+			for (ext in backend.Paths.GPU_IMAGE_EXTS)
 			{
-				LimeAssets.loadBytes(textureName).onComplete(function(bytes)
+				final textureName:String = haxe.io.Path.withoutExtension(id) + '.$ext';
+				if (Assets.exists('$textureName'))
 				{
-					if (bytes != null)
+					LimeAssets.loadBytes(textureName).onComplete(function(bytes)
 					{
-						final texture = switch (ext)
+						if (bytes != null)
 						{
-							case 'dds': openfl.Lib.current.stage.context3D.createBCTexture(bytes);
-							case 'astc': openfl.Lib.current.stage.context3D.createASTCTexture(bytes);
-							default: null;
+							final texture = switch (ext)
+							{
+								case 'dds': openfl.Lib.current.stage.context3D.createBCTexture(bytes);
+								case 'astc': openfl.Lib.current.stage.context3D.createASTCTexture(bytes);
+								default: null;
+							}
+	
+							final bitmapData:BitmapData = BitmapData.fromTexture(texture);
+							bitmapData.compressedSource = () -> Assets.getBytes(textureName);
+	
+							if (useCache && cache.enabled)
+								cache.setBitmapData(id, bitmapData);
+	
+							promise.complete(bitmapData);
 						}
+						else
+						{
+							promise.error("[Assets] Could not load Image \"" + textureName + "\"");
+						}
+					}).onError(promise.error).onProgress(promise.progress);
 
-						final bitmapData:BitmapData = BitmapData.fromTexture(texture);
-						bitmapData.compressedSource = () -> Assets.getBytes(textureName);
-
-						if (useCache && cache.enabled)
-							cache.setBitmapData(id, bitmapData);
-
-						promise.complete(bitmapData);
-					}
-					else
-					{
-						promise.error("[Assets] Could not load Image \"" + textureName + "\"");
-					}
-				}).onError(promise.error).onProgress(promise.progress);
-
-				return promise.future;
+					return promise.future;
+				}
 			}
-		}
 		#end
 
 		#if emscripten
