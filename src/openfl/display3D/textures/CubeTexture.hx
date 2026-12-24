@@ -1,5 +1,6 @@
 package openfl.display3D.textures;
 
+import haxe.Int64;
 import haxe.Timer;
 import lime.utils.ArrayBufferView;
 import lime.utils.Log;
@@ -176,8 +177,16 @@ import openfl.utils.ByteArray;
 		var size = __size >> miplevel;
 		if (size == 0) return;
 
+		// shortcut: the texture has no mipmaps, create it with them if they are needed
+		if (miplevel > 0) return;
+
 		var bgfx = __context.bgfx;
-		__textureID = bgfx.createTextureCube(size, miplevel > 0, 0, __internalFormat, 0, data == null ? null : bgfx.copy(data));
+		if (__textureID == null)
+		{
+			__textureFlags = __optimizeForRenderToTexture ? bgfx.TEXTURE_RT : Int64.make(0, 0);
+			__textureID = bgfx.createTextureCube(__size, false, 1, __internalFormat, __textureFlags);
+		}
+		bgfx.updateTextureCube(__textureID, 0, side, 0, 0, 0, size, size, bgfx.copy(data));
 
 		__uploadedSides |= 1 << side;
 	}
