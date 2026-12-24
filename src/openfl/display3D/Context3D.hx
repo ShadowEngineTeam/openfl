@@ -163,6 +163,15 @@ class Context3D extends EventDispatcher
 		return __bgfx;
 
 	/**
+		Always `true`, as this fork only renders with bgfx. Kept for code written
+		for FunkinCrew's OpenFL.
+	**/
+	public var isBGFX(get, never):Bool;
+
+	@:noCompletion private inline function get_isBGFX():Bool
+		return true;
+
+	/**
 		Specifies the width of the back buffer, which can be changed by a successful
 		call to the `configureBackBuffer()` method. The width may be modified when the
 		browser zoom factor changes if the `wantsBestResolutionOnBrowserZoom` parameter
