@@ -21,6 +21,11 @@ enum abstract CompressionAlgorithm(Null<Int>)
 	**/
 	public var ZLIB = 2;
 
+	/**
+		Defines the string to use for the Zstandard compression algorithm. It isn't available in Flash.
+	**/
+	public var ZSTD = 3;
+
 	@:from private static function fromString(value:String):CompressionAlgorithm
 	{
 		return switch (value)
@@ -28,6 +33,7 @@ enum abstract CompressionAlgorithm(Null<Int>)
 			case "deflate": DEFLATE;
 			case "lzma": LZMA;
 			case "zlib": ZLIB;
+			case "zstd": ZSTD;
 			default: null;
 		}
 	}
@@ -39,6 +45,7 @@ enum abstract CompressionAlgorithm(Null<Int>)
 			case CompressionAlgorithm.DEFLATE: "deflate";
 			case CompressionAlgorithm.LZMA: "lzma";
 			case CompressionAlgorithm.ZLIB: "zlib";
+			case CompressionAlgorithm.ZSTD: "zstd";
 			default: null;
 		}
 	}
