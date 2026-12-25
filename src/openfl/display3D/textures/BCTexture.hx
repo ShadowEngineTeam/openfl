@@ -3,6 +3,7 @@ package openfl.display3D.textures;
 #if !flash
 import haxe.Int64;
 import haxe.io.Bytes;
+import lime.graphics.bgfx.BGFXRendererType;
 import lime.graphics.bgfx.BGFXTextureFormat;
 import openfl.utils._internal.UInt8Array;
 import openfl.utils.ByteArray;
@@ -183,6 +184,15 @@ import openfl.display3D.Context3D;
 
 		bytes.position = 16;
 		__width = bytes.readUnsignedInt();
+
+		#if !emscripten
+		// Direct3D 11 only creates BC textures whose size is a multiple of 4
+		if (__context.bgfx.getRendererType() == BGFXRendererType.DIRECT3D11)
+		{
+			__width = (__width + 3) & ~3;
+			__height = (__height + 3) & ~3;
+		}
+		#end
 	}
 
 	private function __computeImageSize():Void
