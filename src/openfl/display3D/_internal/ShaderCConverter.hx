@@ -659,7 +659,7 @@ class ShaderCConverter
 			case "ivec2": 'ivec2(int($internal.x), int($internal.y))';
 			case "ivec3": 'ivec3(int($internal.x), int($internal.y), int($internal.z))';
 			case "ivec4": 'ivec4(int($internal.x), int($internal.y), int($internal.z), int($internal.w))';
-			case "mat2": 'mat2($internal.x, $internal.y, $internal.z, $internal.w)';
+			case "mat2": 'mtxFromCols($internal.xy, $internal.zw)';
 			default: null;
 		}
 	}
