@@ -1034,6 +1034,10 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		BGFXUniformCache.reset();
 		setTextures.resize(0);
 		__submitProgramUniforms();
+
+		// What is drawn next has to come after the clear
+		__viewBusy = true;
+		__refreshView();
 	}
 
 	@:noCompletion public function __copyRenderTarget(target:TextureBase, width:Int, height:Int):Bool
