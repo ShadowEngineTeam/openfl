@@ -592,9 +592,6 @@ class ShaderCConverter
 
 		mappedUniforms.set(name, type);
 
-		// Its macro uses the mtxFromCols that comes with the constructor helpers
-		if (type == "mat2") constructorHelpers.set(type, true);
-
 		// The uniform is reached through a macro, and the preprocessor does not know a variable
 		// from a field: with `uniform vec3 r;` a plain `#define r ...` would also rewrite the
 		// swizzle in `color.r`. Such a uniform gets a macro under another name instead, and its
@@ -1447,10 +1444,6 @@ class ShaderCConverter
 		}
 
 		var results:String = '';
-
-		// bgfx_shader.sh only has mtxFromCols for mat3 and mat4
-		if (size == 2)
-			results += 'mat2 mtxFromCols(vec2 _0, vec2 _1)\n{\n#if BGFX_SHADER_MATRIX_COLUMN_MAJOR\n\treturn mat2(_0, _1);\n#else\n\treturn transpose(mat2(_0, _1) );\n#endif\n}\n';
 
 		results += '$name openfl_$name(float v) { return $name(${diagonal.join(", ")}); }\n'
 			+ '$name openfl_$name(int v) { return openfl_$name(float(v)); }\n'
