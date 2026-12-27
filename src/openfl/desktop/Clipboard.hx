@@ -132,7 +132,7 @@ class Clipboard
 	{
 		if (__systemClipboard)
 		{
-			LimeClipboard.text = null;
+			LimeClipboard.setText(null);
 			return;
 		}
 
@@ -160,7 +160,7 @@ class Clipboard
 			switch (format)
 			{
 				case HTML_FORMAT, RICH_TEXT_FORMAT, TEXT_FORMAT:
-					LimeClipboard.text = null;
+					LimeClipboard.setText(null);
 
 				default:
 			}
@@ -237,7 +237,7 @@ class Clipboard
 		{
 			return switch (format)
 			{
-				case HTML_FORMAT, RICH_TEXT_FORMAT, TEXT_FORMAT: LimeClipboard.text;
+				case HTML_FORMAT, RICH_TEXT_FORMAT, TEXT_FORMAT: LimeClipboard.getText();
 				default: null;
 			}
 		}
@@ -270,7 +270,7 @@ class Clipboard
 		{
 			return switch (format)
 			{
-				case HTML_FORMAT, RICH_TEXT_FORMAT, TEXT_FORMAT: LimeClipboard.text != null;
+				case HTML_FORMAT, RICH_TEXT_FORMAT, TEXT_FORMAT: LimeClipboard.hasText();
 				default: false;
 			}
 		}
@@ -376,7 +376,7 @@ class Clipboard
 			switch (format)
 			{
 				case HTML_FORMAT, RICH_TEXT_FORMAT, TEXT_FORMAT:
-					LimeClipboard.text = data;
+					LimeClipboard.setText(data);
 					return true;
 
 				default:

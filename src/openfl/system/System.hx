@@ -169,7 +169,7 @@ import cpp.vm.Gc;
 	**/
 	public static function setClipboard(string:String):Void
 	{
-		Clipboard.text = string;
+		Clipboard.setText(string);
 	}
 
 	// Getters & Setters
