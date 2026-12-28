@@ -22,6 +22,11 @@ class Preloader
 	{
 		this.display = display;
 
+		#if emscripten
+		// One that draws its own loading screen takes over from the page's
+		if (display != null && !lime.utils.Preloader.usesLoadingScreen) lime.utils.Preloader.hideLoadingScreen();
+		#end
+
 		if (display != null)
 		{
 			display.addEventListener(Event.UNLOAD, display_onUnload);
@@ -47,11 +52,17 @@ class Preloader
 		}
 		else
 		{
-			if (!complete)
-			{
-				complete = true;
-				onComplete.dispatch();
-			}
+			__finish();
+		}
+	}
+
+	@:noCompletion private function __finish():Void
+	{
+		if (!complete)
+		{
+			complete = true;
+			lime.utils.Preloader.hideLoadingScreen();
+			onComplete.dispatch();
 		}
 	}
 
@@ -62,6 +73,10 @@ class Preloader
 		if (display != null)
 		{
 			display.dispatchEvent(new ProgressEvent(ProgressEvent.PROGRESS, true, true, loaded, total));
+		}
+		else
+		{
+			lime.utils.Preloader.setLoadingScreen("Loading...", total > 0 ? loaded / total : -1);
 		}
 	}
 
@@ -83,11 +98,7 @@ class Preloader
 
 		if (ready)
 		{
-			if (!complete)
-			{
-				complete = true;
-				onComplete.dispatch();
-			}
+			__finish();
 		}
 	}
 }
@@ -103,6 +114,15 @@ class Preloader
 	public function new()
 	{
 		super();
+
+		#if emscripten
+		if (Type.getClass(this) == DefaultPreloader)
+		{
+			// The page's loading screen is up already
+			lime.utils.Preloader.usesLoadingScreen = true;
+			visible = false;
+		}
+		#end
 
 		var backgroundColor = getBackgroundColor();
 		var r = backgroundColor >> 16 & 0xFF;
@@ -215,6 +235,8 @@ class Preloader
 		}
 
 		progress.scaleX = percentLoaded;
+
+		if (lime.utils.Preloader.usesLoadingScreen) lime.utils.Preloader.setLoadingScreen("Loading...", percentLoaded);
 	}
 
 	// Event Handlers
