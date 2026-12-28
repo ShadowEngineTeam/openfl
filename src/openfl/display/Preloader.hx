@@ -76,7 +76,7 @@ class Preloader
 		}
 		else
 		{
-			lime.utils.Preloader.setLoadingScreen("Loading...", total > 0 ? loaded / total : -1);
+			lime.utils.Preloader.setLoadingScreen("Downloading assets ", total > 0 ? loaded / total : -1);
 		}
 	}
 
@@ -236,7 +236,7 @@ class Preloader
 
 		progress.scaleX = percentLoaded;
 
-		if (lime.utils.Preloader.usesLoadingScreen) lime.utils.Preloader.setLoadingScreen("Loading...", percentLoaded);
+		if (lime.utils.Preloader.usesLoadingScreen) lime.utils.Preloader.setLoadingScreen("Downloading assets ", percentLoaded);
 	}
 
 	// Event Handlers
