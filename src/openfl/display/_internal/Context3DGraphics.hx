@@ -7,7 +7,7 @@ import openfl.display.BitmapData;
 import openfl.display.Graphics;
 import openfl.display.MovieClip;
 import openfl.display.Context3DRenderer;
-import openfl.display._internal.CairoGraphics;
+import openfl.display._internal.NanoVGGraphics;
 import openfl.display._internal.DrawCommandReader;
 import openfl.geom.ColorTransform;
 import openfl.geom.Matrix;
@@ -79,7 +79,8 @@ class Context3DGraphics
 			scale9Grid = null;
 		}
 
-		inline function buildDrawTrianglesBuffer(vertices:Vector<Float>, indices:Vector<Int>, uvtData:Vector<Float>, culling:TriangleCulling):Void
+		// Not inline, they made functions too big for a browser to optimize
+		function buildDrawTrianglesBuffer(vertices:Vector<Float>, indices:Vector<Int>, uvtData:Vector<Float>, culling:TriangleCulling):Void
 		{
 			if (hasScale9Grid)
 			{
@@ -180,7 +181,7 @@ class Context3DGraphics
 			}
 		}
 
-		inline function flushBitmapLinePath():Void
+		function flushBitmapLinePath():Void
 		{
 			if (bitmap != null && linePathMoveCount == 1 && linePathSegmentCount >= 4)
 			{
@@ -851,7 +852,7 @@ class Context3DGraphics
 	{
 		if (!graphics.__visible || graphics.__commands.length == 0) return;
 
-		// Do not reuse the Cairo bitmap when the GPU tessellator can render this shape.
+		// Do not reuse the NanoVG bitmap when the GPU tessellator can render this shape.
 		if (!isCompatible(graphics))
 		{
 			// if (graphics.__quadBuffer != null || graphics.__triangleIndexBuffer != null) {
@@ -868,30 +869,17 @@ class Context3DGraphics
 
 			// }
 
-			renderer.__softwareRenderer.__pixelRatio = renderer.__pixelRatio;
-
-			var cacheTransform = renderer.__softwareRenderer.__worldTransform;
-
-			// TODO: Embed high-DPI graphics logic in the software renderer?
-			// TODO: Unify the software renderer matrix behavior?
-			if (graphics.__owner.__drawableType == TEXT_FIELD #if (openfl_disable_hdpi || openfl_disable_hdpi_graphics) || true #end)
-			{
-				renderer.__softwareRenderer.__worldTransform = Matrix.__identity;
-			}
-			else
-			{
-				renderer.__softwareRenderer.__worldTransform = renderer.__worldTransform;
-			}
-
-			#if lime_cairo
-			CairoGraphics.render(graphics, cast renderer.__softwareRenderer, true);
+			#if (openfl_disable_hdpi || openfl_disable_hdpi_graphics)
+			var worldTransform = Matrix.__identity;
+			#else
+			var worldTransform = graphics.__owner.__drawableType == TEXT_FIELD ? Matrix.__identity : renderer.__worldTransform;
 			#end
 
-			renderer.__softwareRenderer.__worldTransform = cacheTransform;
+			NanoVGGraphics.render(graphics, renderer, worldTransform, true);
 		}
 		else
 		{
-			graphics.__bitmap = null;
+			graphics.__disposeBitmap();
 
 			#if (openfl_disable_hdpi || openfl_disable_hdpi_graphics)
 			var pixelRatio = 1;
@@ -951,7 +939,7 @@ class Context3DGraphics
 				var vertexBufferPosition = 0;
 				var vertexBufferPositionUVT = 0;
 
-				inline function renderDrawTriangles(verticesLength:Int, indicesLength:Int, uvDataLength:Int, culling:TriangleCulling):Void
+				function renderDrawTriangles(verticesLength:Int, indicesLength:Int, uvDataLength:Int, culling:TriangleCulling):Void
 				{
 					if (bitmap != null && uvDataLength == 0)
 					{
@@ -1066,7 +1054,7 @@ class Context3DGraphics
 					}
 				}
 
-				inline function flushBitmapLinePath():Void
+				function flushBitmapLinePath():Void
 				{
 					if (bitmap != null && linePathMoveCount == 1 && linePathSegmentCount >= 4)
 					{

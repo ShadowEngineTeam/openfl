@@ -1,10 +1,9 @@
 package openfl.display;
 
-import lime.graphics.cairo.Cairo;
 import lime.utils.Float32Array;
 import lime.utils.UInt16Array;
 import openfl.Vector;
-import openfl.display._internal.CairoGraphics;
+import openfl.display._internal.NanoVGGraphics;
 import openfl.display._internal.Context3DBuffer;
 import openfl.display._internal.DrawCommandBuffer;
 import openfl.display._internal.DrawCommandReader;
@@ -100,7 +99,6 @@ import openfl.utils.ObjectPool;
 	@:noCompletion private var __owner:DisplayObject;
 	@:noCompletion private var __width:Int;
 	@:noCompletion private var __worldTransform:Matrix;
-	@:noCompletion private var __cairo:Cairo;
 	@:noCompletion private var __bitmap:BitmapData;
 	@:noCompletion private var __bitmapScaleX:Float;
 	@:noCompletion private var __bitmapScaleY:Float;
@@ -1667,9 +1665,13 @@ import openfl.utils.ObjectPool;
 			__transformDirty = true;
 		}
 
-		__bitmap = null;
+		__disposeBitmap();
+	}
 
-		__cairo = null;
+	@:noCompletion private function __disposeBitmap():Void
+	{
+		if (__bitmap != null) __bitmap.dispose();
+		__bitmap = null;
 	}
 
 	@:noCompletion private function __getBounds(rect:Rectangle, matrix:Matrix):Void
@@ -1694,7 +1696,7 @@ import openfl.utils.ObjectPool;
 			if (shapeFlag)
 			{
 				#if (lime_cffi)
-				return CairoGraphics.hitTest(this, px, py);
+				return NanoVGGraphics.hitTest(this, px, py);
 				#end
 			}
 

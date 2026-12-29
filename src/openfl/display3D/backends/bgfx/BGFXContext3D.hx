@@ -11,7 +11,7 @@ import lime.graphics.bgfx.BGFXAttribType;
 import lime.graphics.bgfx.BGFXFrameBuffer;
 import lime.graphics.bgfx.BGFXProgram;
 import lime.graphics.bgfx.BGFXTexture;
-import lime.graphics.bgfx.BGFXTextureFormat;
+import lime.graphics.bgfx.BGFXRendererType;
 import lime.graphics.bgfx.BGFXTextureFormat;
 import lime.graphics.bgfx.BGFXVertexBuffer;
 import lime.graphics.bgfx.BGFXViewMode;
@@ -349,13 +349,14 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		return __nextViewId++;
 	}
 
-	@:noCompletion private function __flushFrame():Void
+	@:noCompletion private function __flushFrame():Int
 	{
 		__flushingFrame = true;
-		__endFrame(bgfx.FRAME_FLUSH);
+		final frame = __endFrame(bgfx.FRAME_FLUSH);
 		__flushingFrame = false;
 
 		__submitProgramUniforms();
+		return frame;
 	}
 
 	@:noCompletion private function __submitProgramUniforms():Void
@@ -367,9 +368,9 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			uniform.submit(bgfx);
 	}
 
-	@:noCompletion private function __endFrame(flags:Int):Void
+	@:noCompletion private function __endFrame(flags:Int):Int
 	{
-		bgfx.frame(flags);
+		final frame = bgfx.frame(flags);
 		bgfx.discard(bgfx.DISCARD_BINDINGS);
 		__totalPendingDestroySize = 0;
 
@@ -385,6 +386,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		}
 
 		__nextViewId = 1;
+		return frame;
 	}
 
 	public function configureBackBuffer(width:Int, height:Int, antiAlias:Int, enableDepthAndStencil:Bool = true, wantsBestResolution:Bool = false,
@@ -1020,6 +1022,51 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion public function __blitTexture(dst:TextureBase, src:TextureBase, width:Int, height:Int):Bool
 	{
 		return __drawCopy(dst, src, width, height);
+	}
+
+	/**
+		Reads a texture's pixels as BGRA, once everything up to now is drawn into it.
+	**/
+	@:noCompletion public function __readTexture(texture:TextureBase, pixels:UInt8Array):Bool
+	{
+		if (texture.__textureID == null) return false;
+
+		#if emscripten
+		// The browser only hands the pixels over after this returns
+		if (bgfx.getRendererType() == BGFXRendererType.WEBGPU) return false;
+		#end
+
+		final width = texture.__width;
+		final height = texture.__height;
+		final format = texture.__internalFormat;
+		final staging = bgfx.createTexture2D(width, height, false, 1, format, bgfx.TEXTURE_BLIT_DST | bgfx.TEXTURE_READ_BACK, null);
+		if (staging == null) return false;
+
+		final view = __getFreeViewID();
+		bgfx.setViewMode(view, BGFXViewMode.SEQUENTIAL);
+		bgfx.blit(view, {handle: staging}, {handle: texture.__textureID, width: width, height: height});
+
+		final ready = bgfx.readTexture({handle: staging}, pixels);
+		var tries = 0;
+		while (__flushFrame() < ready && tries++ < 8) {}
+
+		bgfx.destroyTexture(staging);
+
+		if (format == BGFXTextureFormat.RGBA8)
+		{
+			var i = 0;
+			while (i < pixels.length)
+			{
+				final red = pixels[i];
+				pixels[i] = pixels[i + 2];
+				pixels[i + 2] = red;
+				i += 4;
+			}
+		}
+
+		__viewBusy = true;
+		__refreshView();
+		return tries < 8;
 	}
 
 	@:noCompletion public function __clearRenderTarget(framebuffer:BGFXFrameBuffer, width:Int, height:Int):Void

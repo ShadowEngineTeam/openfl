@@ -99,12 +99,13 @@ class Context3DRenderer extends DisplayObjectRenderer
 	@:noCompletion private var __projection:Matrix4;
 	@:noCompletion private var __projectionFlipped:Matrix4;
 	@:noCompletion private var __scrollRectMasks:ObjectPool<Shape>;
-	@:noCompletion private var __softwareRenderer:DisplayObjectRenderer;
 	@:noCompletion private var __stencilReference:Int;
 	@:noCompletion private var __tempRect:Rectangle;
 	@:noCompletion private var __updatedStencil:Bool;
 	@:noCompletion private var __upscaled:Bool;
 	@:noCompletion private var __values:Array<Float>;
+	// The color transform BitmapData.draw() was given
+	@:noCompletion private var __drawColorTransform:ColorTransform;
 	@:noCompletion private var __width:Int;
 
 	@:noCompletion private function new(context:Context3D, defaultRenderTarget:BitmapData = null)
@@ -117,12 +118,10 @@ class Context3DRenderer extends DisplayObjectRenderer
 		__backend = new BGFXRenderer(this);
 
 		this.__defaultRenderTarget = defaultRenderTarget;
-		this.__flipped = (__defaultRenderTarget == null);
+		this.__flipped = (__defaultRenderTarget == null || !__backend.originBottomLeft);
 
 		__matrix = new Matrix4();
 		__values = new Array();
-
-		__softwareRenderer = new CairoRenderer(null);
 
 		__setBlendMode(NORMAL);
 		__context3D.__setGLBlend(true);
@@ -221,6 +220,13 @@ class Context3DRenderer extends DisplayObjectRenderer
 	**/
 	public function applyColorTransform(colorTransform:ColorTransform):Void
 	{
+		if (colorTransform != null && __drawColorTransform != null)
+		{
+			__tempColorTransform.__copyFrom(__drawColorTransform);
+			__tempColorTransform.__combine(colorTransform);
+			colorTransform = __tempColorTransform;
+		}
+
 		var enabled = (colorTransform != null && !colorTransform.__isDefault(true));
 		applyHasColorTransform(enabled);
 
@@ -757,10 +763,7 @@ class Context3DRenderer extends DisplayObjectRenderer
 
 	@:noCompletion private override function __render(object:IBitmapDrawable):Void
 	{
-		if (object.__drawableType == openfl.display._internal.IBitmapDrawableType.STAGE)
-		{
-			__context3D.setDepthTest(false, ALWAYS);
-		}
+		__context3D.setDepthTest(false, ALWAYS);
 		__context3D.setColorMask(true, true, true, true);
 		__context3D.setCulling(NONE);
 		__context3D.setStencilActions();
@@ -822,8 +825,16 @@ class Context3DRenderer extends DisplayObjectRenderer
 		}
 		else
 		{
-			__scissorRectangle.setTo(__offsetX, __offsetY, __displayWidth, __displayHeight);
-			__context3D.setScissorRectangle(__scissorRectangle);
+			if (__numClipRects > 0)
+			{
+				// Set before by BitmapData.draw()
+				__scissorRect(__clipRects[__numClipRects - 1]);
+			}
+			else
+			{
+				__scissorRectangle.setTo(__offsetX, __offsetY, __displayWidth, __displayHeight);
+				__context3D.setScissorRectangle(__scissorRectangle);
+			}
 
 			// __upscaled = (__worldTransform.a != 1 || __worldTransform.d != 1);
 

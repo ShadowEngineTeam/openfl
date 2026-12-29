@@ -1,6 +1,6 @@
 ﻿package openfl.display._internal;
 
-import openfl.display._internal.CairoTextField;
+import openfl.display._internal.NanoVGTextField;
 import openfl.display.Context3DRenderer;
 import openfl.text.TextField;
 
@@ -11,11 +11,7 @@ class Context3DTextField
 {
 	public static function render(textField:TextField, renderer:Context3DRenderer):Void
 	{
-		renderer.__softwareRenderer.__pixelRatio = renderer.__pixelRatio;
-
-		#if lime_cairo
-		CairoTextField.render(textField, cast renderer.__softwareRenderer, textField.__worldTransform);
-		#end
+		NanoVGTextField.render(textField, renderer);
 		textField.__graphics.__hardwareDirty = false;
 	}
 
@@ -44,9 +40,7 @@ class Context3DTextField
 
 	public static function renderMask(textField:TextField, renderer:Context3DRenderer):Void
 	{
-		#if lime_cairo
-		CairoTextField.render(textField, cast renderer.__softwareRenderer, textField.__worldTransform);
-		#end
+		NanoVGTextField.render(textField, renderer);
 		textField.__graphics.__hardwareDirty = false;
 	}
 }

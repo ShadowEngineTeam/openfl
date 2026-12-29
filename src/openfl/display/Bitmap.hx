@@ -115,7 +115,7 @@ class Bitmap extends DisplayObject
 
 	@:noCompletion private override function __enterFrame(deltaTime:Float):Void
 	{
-		if (__bitmapData != null && __bitmapData.image != null && __bitmapData.image.version != __imageVersion)
+		if (__bitmapData != null && __bitmapData.__image != null && __bitmapData.__image.version != __imageVersion)
 		{
 			__setRenderDirty();
 		}

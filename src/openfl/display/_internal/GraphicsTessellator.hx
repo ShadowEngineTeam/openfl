@@ -43,7 +43,7 @@ class GraphicsTessellator
 
 	public static function prepare(graphics:Graphics):Bool
 	{
-		// Gradient fills are not tessellated; use Cairo for correct rendering.
+		// Gradient fills are not tessellated; use NanoVG for correct rendering.
 		if (commandsContainGradient(graphics))
 		{
 			graphics.__tessellatedFillParts = null;

@@ -22,22 +22,6 @@ import openfl.geom.Matrix;
 @:beta class RenderEvent extends Event
 {
 	/**
-		The `RenderEvent.RENDER_CAIRO` constant defines the value of the `type` property
-		of an `renderEvent` event object.
-
-		This event has the following properties:
-
-		| Property | Value |
-		| --- | --- |
-		| `bubbles` | `true` |
-		| `cancelable` | `true` |
-		| `currentTarget` | The object that is actively processing the Event object with an event listener. |
-		| `renderer` | A reference to the active display object renderer. |
-		| `target` | The display object that is going to be rendered. |
-	**/
-	public static inline var RENDER_CAIRO:EventType<RenderEvent> = "renderCairo";
-
-	/**
 		The `RenderEvent.RENDER_BGFX` constant defines the value of the `type` property
 		of an `renderEvent` event object.
 
@@ -77,9 +61,8 @@ import openfl.geom.Matrix;
 		Creates an Event object that contains information about render events.
 		Event objects are passed as parameters to event listeners.
 
-		@param type        The type of the event. Possible values
-						   are: `RenderEvent.RENDER_CAIRO` and
-						   `RenderEvent.RENDER_BGFX`.
+		@param type        The type of the event. The value
+						   is `RenderEvent.RENDER_BGFX`.
 		@param bubbles     Determines whether the Event object participates in the
 						   bubbling stage of the event flow.
 		@param cancelable  Determines whether the Event object can be canceled.

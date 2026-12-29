@@ -58,9 +58,9 @@ class Context3DBitmap
 	{
 		renderer.__updateCacheBitmap(bitmap, false);
 
-		if (bitmap.__bitmapData != null && bitmap.__bitmapData.image != null)
+		if (bitmap.__bitmapData != null && bitmap.__bitmapData.__image != null)
 		{
-			bitmap.__imageVersion = bitmap.__bitmapData.image.version;
+			bitmap.__imageVersion = bitmap.__bitmapData.__image.version;
 		}
 		else if (bitmap.__bitmapData != null && !bitmap.__bitmapData.readable && bitmap.__bitmapData.__texture != null)
 		{

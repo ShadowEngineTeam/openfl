@@ -1,6 +1,5 @@
 package openfl.display;
 
-import lime.graphics.cairo.Cairo;
 import openfl.Vector;
 import openfl.display._internal.IBitmapDrawableType;
 import openfl.errors.TypeError;
@@ -918,7 +917,6 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 	@:noCompletion private var __cacheBitmapData3:BitmapData;
 	@:noCompletion private var __cacheBitmapMatrix:Matrix;
 	@:noCompletion private var __cacheBitmapRenderer:DisplayObjectRenderer;
-	@:noCompletion private var __cairo:Cairo;
 	@:noCompletion private var __children:Array<DisplayObject>;
 	@:noCompletion private var __customRenderClear:Bool;
 	@:noCompletion private var __customRenderEvent:RenderEvent;
@@ -1026,7 +1024,7 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 					dispatchers.push(this);
 				}
 
-			case RenderEvent.RENDER_CAIRO, RenderEvent.RENDER_BGFX:
+			case RenderEvent.RENDER_BGFX:
 				if (__customRenderEvent == null)
 				{
 					__customRenderEvent = new RenderEvent(null);
@@ -1263,9 +1261,8 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 					}
 				}
 
-			case RenderEvent.RENDER_CAIRO, RenderEvent.RENDER_BGFX:
-				if (!hasEventListener(RenderEvent.RENDER_CAIRO)
-					&& !hasEventListener(RenderEvent.RENDER_BGFX))
+			case RenderEvent.RENDER_BGFX:
+				if (!hasEventListener(RenderEvent.RENDER_BGFX))
 				{
 					__customRenderEvent = null;
 				}
@@ -1286,8 +1283,6 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 
 	@:noCompletion private function __cleanup():Void
 	{
-		__cairo = null;
-
 		if (__graphics != null)
 		{
 			__graphics.__cleanup();

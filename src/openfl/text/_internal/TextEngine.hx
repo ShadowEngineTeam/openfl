@@ -1,7 +1,6 @@
 package openfl.text._internal;
 
 import haxe.Timer;
-import lime.graphics.cairo.CairoFontFace;
 import lime.system.System;
 import lime.utils.Log;
 import openfl.Vector;
@@ -85,7 +84,6 @@ class TextEngine
 	@:noCompletion private var __useIntAdvances:Null<Bool>;
 	@:noCompletion private var __useLetterSpacing:Null<Bool>;
 
-	@:noCompletion @:dox(hide) public var __cairoFont:CairoFontFace;
 	@:noCompletion @:dox(hide) public var __font:Font;
 
 	public function new(textField:TextField)
@@ -982,7 +980,8 @@ class TextEngine
 			return false;
 		}
 
-		inline function setFormattedPositions(startIndex:Int, endIndex:Int)
+		// Not inline, nor the big ones below: a browser needs gigabytes to optimize the one huge function they made
+		function setFormattedPositions(startIndex:Int, endIndex:Int)
 		{
 			// sets the positions of the text from start to end, including format changes if there are any
 			if (startIndex >= endIndex)
@@ -1037,7 +1036,7 @@ class TextEngine
 			}
 		}
 
-		inline function placeFormattedText(endIndex:Int):Void
+		function placeFormattedText(endIndex:Int):Void
 		{
 			if (endIndex <= formatRange.end)
 			{
@@ -1114,7 +1113,7 @@ class TextEngine
 			textIndex = endIndex;
 		}
 
-		inline function alignBaseline():Void
+		function alignBaseline():Void
 		{
 			// aligns the baselines of all characters in a single line
 
@@ -1240,7 +1239,7 @@ class TextEngine
 			// positions only contains the final unbroken line at the end
 		}
 
-		inline function placeText(endIndex:Int):Void
+		function placeText(endIndex:Int):Void
 		{
 			if (width >= GUTTER * 2 && wordWrap)
 			{

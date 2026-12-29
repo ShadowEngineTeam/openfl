@@ -5,12 +5,10 @@ import lime.graphics.Image;
 import lime.graphics.ImageBuffer;
 import lime.graphics.ImageChannel;
 import lime.graphics.RenderContext;
-import lime.graphics.cairo.Cairo;
-import lime.graphics.cairo.CairoImageSurface;
-import lime.graphics.cairo.CairoSurface;
 import lime.math.ARGB;
 import lime.math.Vector2;
 import lime.utils.Float32Array;
+import lime.utils.Log;
 import lime.utils.UInt16Array;
 import lime.utils.UInt8Array;
 import openfl.Lib;
@@ -140,28 +138,32 @@ class BitmapData implements IBitmapDrawable
 
 		In Flash Player, this property is always `null`.
 	**/
-	#if emscripten
-	@:isVar public var image(get, null):Image;
-	private var __webPng:haxe.io.Bytes;
+	public var image(get, never):Image;
 
-	private function get_image():Image
+	@:noCompletion private var __image:Image;
+	#if emscripten
+	@:noCompletion private var __webPng:haxe.io.Bytes;
+	#end
+
+	@:noCompletion private function get_image():Image
 	{
+		#if emscripten
 		// Once the image escapes, callers can edit it directly. Keep those pixels from then on.
 		if (__webPng != null)
 		{
-			if (image == null)
+			if (__image == null)
 			{
-				image = Image.fromBytes(__webPng);
-				if (image == null) return null;
-				image.premultiplied = true;
+				__image = Image.fromBytes(__webPng);
+				if (__image == null) return null;
+				__image.premultiplied = true;
 			}
 			__webPng = null;
 		}
-		return image;
+		#end
+
+		if (__drawn && __image == null) __readPixels();
+		return __image;
 	}
-	#else
-	public var image(default, null):Image;
-	#end
 
 	/**
 		Defines whether the bitmap image is readable. Hardware-only bitmap images
@@ -231,14 +233,10 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private var __renderable:Bool;
 	@:noCompletion private var __renderTransform:Matrix;
 	@:noCompletion private var __scrollRect:Rectangle;
-	@:noCompletion private var __surface:CairoSurface;
-	#if lime_cairo
-	// Cached software-render context for draw(), plus the surface it was built against so it can be
-	// invalidated when the surface is replaced or disposed.
-	@:noCompletion private var __cairo:Cairo;
-	@:noCompletion private var __cairoSurface:CairoSurface;
-	@:noCompletion private var __cairoRenderer:CairoRenderer;
-	#end
+	// Set by draw(): the texture has the pixels, and the image is only read back from it when it is asked for
+	@:noCompletion private var __drawn:Bool = false;
+	// Made without pixels, so there is nothing to upload before it is drawn into
+	@:noCompletion private var __blank:Bool = false;
 	@:noCompletion private var __texture:TextureBase;
 	@:noCompletion private var __textureContext:RenderContext;
 	@:noCompletion private var __textureHeight:Int;
@@ -315,18 +313,19 @@ class BitmapData implements IBitmapDrawable
 			buffer.format = BGRA32;
 			buffer.premultiplied = true;
 
-			image = new Image(buffer, 0, 0, width, height);
+			__image = new Image(buffer, 0, 0, width, height);
 
 			if (fillColor != 0)
 			{
 				image.fillRect(image.rect, fillColor);
 			}
 			#else
-			image = new Image(null, 0, 0, width, height, fillColor);
+			__image = new Image(null, 0, 0, width, height, fillColor);
 			#end
 
 			image.transparent = transparent;
 
+			__blank = fillColor == 0;
 			__isValid = true;
 			readable = true;
 			isRenderTarget = false;
@@ -406,7 +405,7 @@ class BitmapData implements IBitmapDrawable
 		if (needSecondBitmapData && lastBitmap == bitmapData2)
 		{
 			bitmapData2.image.version = image.version;
-			image = bitmapData2.image;
+			__image = bitmapData2.image;
 		}
 
 		image.dirty = true;
@@ -421,7 +420,7 @@ class BitmapData implements IBitmapDrawable
 	{
 		var bitmapData:BitmapData;
 
-		var __gpuClone:TextureBase = (!shareTexture && __isValid && __texture != null && __texture.__framebuffer != null) ? __cloneGPU() : null;
+		var __gpuClone:TextureBase = ((!shareTexture || __drawn) && __isValid && __texture != null && __texture.__framebuffer != null) ? __cloneGPU() : null;
 
 		if (!__isValid)
 		{
@@ -431,8 +430,15 @@ class BitmapData implements IBitmapDrawable
 		{
 			bitmapData = BitmapData.fromTexture(__gpuClone, false);
 			__gpuClone = null;
+			bitmapData.transparent = transparent;
+
+			if (__drawn)
+			{
+				bitmapData.readable = true;
+				bitmapData.__drawn = true;
+			}
 		}
-		else if (!readable && (image == null || __compressedDecoded))
+		else if (!readable && (__image == null || __compressedDecoded))
 		{
 			bitmapData = new BitmapData(0, 0, transparent, 0);
 			bitmapData.compressedSource = compressedSource;
@@ -469,6 +475,15 @@ class BitmapData implements IBitmapDrawable
 	public function colorTransform(rect:Rectangle, colorTransform:ColorTransform):Void
 	{
 		if (!readable) return;
+
+		if (__drawn)
+		{
+			var copy = clone(false);
+			fillRect(rect, 0);
+			draw(copy, null, colorTransform, null, rect);
+			copy.dispose();
+			return;
+		}
 
 		image.colorTransform(rect.__toLimeRectangle(), colorTransform.__toLimeColorMatrix());
 	}
@@ -711,7 +726,27 @@ class BitmapData implements IBitmapDrawable
 	public function copyPixels(sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point, alphaBitmapData:BitmapData = null, alphaPoint:Point = null,
 			mergeAlpha:Bool = false):Void
 	{
-		if (!readable || sourceBitmapData == null || !sourceBitmapData.__canRead()) return;
+		if (!readable || sourceBitmapData == null) return;
+
+		var context = Lib.current.stage.context3D;
+
+		if ((__drawn || sourceBitmapData.__drawn) && alphaBitmapData == null && context != null)
+		{
+			var copied = sourceRect.intersection(sourceBitmapData.rect);
+			var x = destPoint.x + copied.x - sourceRect.x;
+			var y = destPoint.y + copied.y - sourceRect.y;
+			var destRect = new Rectangle(x, y, copied.width, copied.height).intersection(rect);
+			if (destRect.isEmpty()) return;
+
+			var source = sourceBitmapData == this ? clone(false) : sourceBitmapData;
+			__prepareDraw(context);
+			if (!mergeAlpha) fillRect(destRect, 0);
+			draw(source, new Matrix(1, 0, 0, 1, x - copied.x, y - copied.y), null, null, destRect);
+			if (source != sourceBitmapData) source.dispose();
+			return;
+		}
+
+		if (!sourceBitmapData.__canRead()) return;
 
 		if (alphaPoint != null)
 		{
@@ -746,7 +781,7 @@ class BitmapData implements IBitmapDrawable
 		#if emscripten
 		__webPng = null;
 		#end
-		image = null;
+		__image = null;
 
 		width = 0;
 		height = 0;
@@ -755,12 +790,7 @@ class BitmapData implements IBitmapDrawable
 		__isValid = false;
 		readable = false;
 
-		__surface = null;
-		#if lime_cairo
-		__cairo = null;
-		__cairoSurface = null;
-		__cairoRenderer = null;
-		#end
+		__drawn = false;
 
 		__vertexBuffer = null;
 
@@ -814,7 +844,7 @@ class BitmapData implements IBitmapDrawable
 
 		if (__compressedDecoded)
 		{
-			image = null;
+			__image = null;
 			__compressedDecoded = false;
 		}
 	}
@@ -941,8 +971,13 @@ class BitmapData implements IBitmapDrawable
 		_colorTransform.__copyFrom(source.__worldColorTransform);
 		_colorTransform.__invert();
 
-		if (!readable && Lib.current.stage.context3D != null)
+		var context = Lib.current.stage.context3D;
+
+		if (context != null && (__isValid || __texture != null))
 		{
+			if (source == this) source = clone(false);
+			if (readable) __prepareDraw(context);
+
 			if (__textureContext == null)
 			{
 				// TODO: Some way to select current GL context for renderer?
@@ -970,6 +1005,7 @@ class BitmapData implements IBitmapDrawable
 			__renderer.__worldTransform = transform;
 			__renderer.__worldAlpha = 1 / source.__worldAlpha;
 			__renderer.__worldColorTransform = _colorTransform;
+			__renderer.__drawColorTransform = _colorTransform;
 
 			__renderer.__resize(width, height);
 
@@ -978,87 +1014,16 @@ class BitmapData implements IBitmapDrawable
 				__renderer.__pushMaskRect(clipRect, clipMatrix);
 			}
 
-			__drawGL(source, __renderer);
+			// Only masks need the stencil, which takes as much memory as the texture
+			__drawGL(source, __renderer, sourceAsDisplayObject != null && (sourceAsDisplayObject.__children != null || sourceAsDisplayObject.__mask != null));
 
 			if (clipRect != null)
 			{
 				__renderer.__popMaskRect();
 				Matrix.__pool.release(clipMatrix);
 			}
-		}
-		else
-		{
-			#if lime_cairo
-			if (colorTransform != null)
-			{
-				var bounds = Rectangle.__pool.get();
-				var boundsMatrix = Matrix.__pool.get();
 
-				source.__getBounds(bounds, boundsMatrix);
-
-				var width:Int = Math.ceil(bounds.width);
-				var height:Int = Math.ceil(bounds.height);
-
-				boundsMatrix.tx = -bounds.x;
-				boundsMatrix.ty = -bounds.y;
-
-				var copy = new BitmapData(width, height, true, 0);
-				copy.draw(source, boundsMatrix);
-
-				copy.colorTransform(copy.rect, colorTransform);
-				copy.__renderTransform.identity();
-				copy.__renderTransform.tx = bounds.x;
-				copy.__renderTransform.ty = bounds.y;
-				copy.__renderTransform.concat(source.__renderTransform);
-				copy.__worldAlpha = source.__worldAlpha;
-				copy.__worldColorTransform.__copyFrom(source.__worldColorTransform);
-				source = copy;
-
-				Rectangle.__pool.release(bounds);
-				Matrix.__pool.release(boundsMatrix);
-			}
-
-			// `new Cairo(...)` is a native cairo_create() and CairoRenderer allocates a Matrix and a
-			// Matrix3 - both were happening on every single draw() call, which for text meant nine
-			// native context creations per re-render. The GL branch above already caches its
-			// renderer; mirror that here, keyed on the surface so a disposed/replaced surface
-			// rebuilds the context. State that a fresh context would have started clean with is
-			// reset explicitly below.
-			var surface = getSurface();
-			if (__cairo == null || __cairoSurface != surface)
-			{
-				__cairo = new Cairo(surface);
-				__cairoSurface = surface;
-				__cairoRenderer = new CairoRenderer(__cairo);
-			}
-			else
-			{
-				__cairo.identityMatrix();
-				__cairo.resetClip();
-			}
-
-			var renderer = __cairoRenderer;
-
-			renderer.__allowSmoothing = smoothing;
-			renderer.__overrideBlendMode = blendMode;
-
-			renderer.__worldTransform = transform;
-			renderer.__worldAlpha = 1 / source.__worldAlpha;
-			renderer.__worldColorTransform = _colorTransform;
-
-			if (clipRect != null)
-			{
-				renderer.__pushMaskRect(clipRect, clipMatrix);
-			}
-
-			__drawCairo(source, renderer);
-
-			if (clipRect != null)
-			{
-				renderer.__popMaskRect();
-				Matrix.__pool.release(clipMatrix);
-			}
-			#end
+			__renderer.__drawColorTransform = null;
 		}
 
 		Matrix.__pool.release(transform);
@@ -2150,24 +2115,6 @@ class BitmapData implements IBitmapDrawable
 	}
 
 	/**
-		Get the CairoImageSurface associated with this BitmapData object for use with
-		Cairo software rendering
-
-		@returns	The associated CairoImageSurface
-	**/
-	@:dox(hide) public function getSurface():CairoImageSurface
-	{
-		if (!readable) return null;
-
-		if (__surface == null)
-		{
-			__surface = CairoImageSurface.fromImage(image);
-		}
-
-		return __surface;
-	}
-
-	/**
 		Get a hardware texture representing this BitmapData instance
 
 		@param	context	A Context3D instance
@@ -2183,6 +2130,10 @@ class BitmapData implements IBitmapDrawable
 			return __texture;
 		#end
 
+		#if emscripten
+		if (png != null) this.image;
+		#end
+
 		if (__texture == null || __textureContext != context.__context)
 		{
 			__textureContext = context.__context;
@@ -2190,11 +2141,11 @@ class BitmapData implements IBitmapDrawable
 			if (__extraBufferFormats != null && __extraBufferFormats.length > 0)
 			{
 				__texture = context.createMultiBufferTexture(width, height,
-					[(image == null || image.format == RGBA32) ? RGBA : BGRA].concat(__extraBufferFormats));
+					[(__image == null || __image.format == RGBA32) ? RGBA : BGRA].concat(__extraBufferFormats));
 			}
 			else
 			{
-				__texture = context.createRectangleTexture(width, height, (image == null || image.format == RGBA32) ? RGBA : BGRA, isRenderTarget);
+				__texture = context.createRectangleTexture(width, height, (__image == null || __image.format == RGBA32) ? RGBA : BGRA, isRenderTarget);
 			}
 
 			// context.__bindGLTexture2D (__texture);
@@ -2205,14 +2156,18 @@ class BitmapData implements IBitmapDrawable
 			__textureVersion = -1;
 		}
 
-		if (image != null && image.version > __textureVersion && __texture.__framebuffer == null)
+		if (__drawn && __image != null && __image.version > __textureVersion)
 		{
-			if (__surface != null)
-			{
-				__surface.flush();
-			}
-
-			var textureImage = image;
+			// Changed after it was read back: a texture that is drawn into is not uploaded to, but drawn over
+			var changed = context.createRectangleTexture(width, height, BGRA, false);
+			changed.__uploadFromImage(__image);
+			context.__blitTexture(__texture, changed, width, height);
+			changed.dispose();
+			__textureVersion = __image.version;
+		}
+		else if (!__drawn && __image != null && __image.version > __textureVersion && __texture.__framebuffer == null)
+		{
+			var textureImage = __image;
 
 			if (!textureImage.premultiplied && textureImage.transparent)
 			{
@@ -2222,25 +2177,24 @@ class BitmapData implements IBitmapDrawable
 
 			__texture.__uploadFromImage(textureImage);
 
-			__textureVersion = image.version;
+			__textureVersion = __image.version;
 
 			__textureWidth = textureImage.buffer.width;
 			__textureHeight = textureImage.buffer.height;
 
 			#if emscripten
 			// bgfx copied the pixels. Keep only the encoded PNG until a CPU read or context change.
-			if (png != null && readable && !isRenderTarget && __surface == null && __texture.__textureID != null)
+			if (png != null && readable && !isRenderTarget && __texture.__textureID != null)
 			{
-				image = null;
+				__image = null;
 				__webPng = png;
 			}
 			#end
 		}
 
-		if (!readable && image != null && !__compressedDecoded)
+		if (!readable && __image != null && !__compressedDecoded)
 		{
-			__surface = null;
-			image = null;
+			__image = null;
 		}
 
 		return __texture;
@@ -3044,27 +2998,58 @@ class BitmapData implements IBitmapDrawable
 		image.version++;
 	}
 
-	@:noCompletion private function __drawCairo(source:IBitmapDrawable, renderer:CairoRenderer):Void
+	// Moves the pixels to a texture that can be drawn into
+	@:noCompletion private function __prepareDraw(context:Context3D):Void
 	{
-		#if lime_cairo
-		var cairo = renderer.cairo;
-
-		if (source == this)
+		if (!__drawn || (__image != null && __image.version > __textureVersion))
 		{
-			source = clone();
+			if (__blank && __image != null && __image.version == 0 && __texture == null)
+			{
+				__texture = context.createRectangleTexture(width, height, BGRA, true);
+				__texture.__getFramebuffer(false, 0, 0);
+				__textureContext = context.__context;
+			}
+			else
+			{
+				getTexture(context);
+
+				if (__texture.__framebuffer == null)
+				{
+					var copy = __cloneGPU(BGRA);
+					if (copy == null) return;
+					__texture.dispose();
+					__texture = copy;
+				}
+			}
 		}
 
-		if (!renderer.__allowSmoothing) cairo.antialias = NONE;
-
-		renderer.__render(source);
-
-		if (!renderer.__allowSmoothing) cairo.antialias = GOOD;
-
-		cairo.target.flush();
-
-		image.dirty = true;
-		image.version++;
+		__drawn = true;
+		__blank = false;
+		__image = null;
+		#if emscripten
+		__webPng = null;
 		#end
+	}
+
+	// The pixels as the GPU has them. WebGPU can't be waited for in a browser, so there they stay where they are.
+	@:noCompletion private function __readPixels():Void
+	{
+		var context = __texture != null ? __texture.__context : null;
+		var pixels = new UInt8Array(width * height * 4);
+
+		if (context == null || !context.__readTexture(__texture, pixels))
+		{
+			Log.warn("The pixels of a BitmapData can't be read here after draw()");
+		}
+
+		var buffer = new ImageBuffer(pixels, width, height);
+		buffer.format = BGRA32;
+		buffer.premultiplied = true;
+
+		__image = new Image(buffer, 0, 0, width, height);
+		__image.transparent = transparent;
+		// The texture already holds these pixels
+		__textureVersion = __image.version;
 	}
 
 	@:noCompletion private function __drawGL(source:IBitmapDrawable, renderer:Context3DRenderer, enableDepthAndStencil:Bool = true):Void
@@ -3090,14 +3075,14 @@ class BitmapData implements IBitmapDrawable
 		}
 	}
 
-	@:noCompletion private function __cloneGPU():TextureBase
+	@:noCompletion private function __cloneGPU(?format:Context3DTextureFormat):TextureBase
 	{
 		if (__texture == null || width <= 0 || height <= 0) return null;
 
 		var context = __texture.__context;
 		if (context == null) return null;
 
-		var copy = context.createRectangleTexture(__textureWidth, __textureHeight, (image == null || image.format == RGBA32) ? RGBA : BGRA, true);
+		var copy = context.createRectangleTexture(__textureWidth, __textureHeight, format != null ? format : (__drawn || (__image != null && __image.format != RGBA32)) ? BGRA : RGBA, true);
 		copy.__getFramebuffer(false, 0, 0);
 
 		if (!context.__blitTexture(copy, __texture, __textureWidth, __textureHeight))
@@ -3131,6 +3116,7 @@ class BitmapData implements IBitmapDrawable
 			var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
 
 			context.setRenderToTexture(__texture);
+			if (__drawn) __image = null;
 
 			if (useScissor)
 			{
@@ -3195,7 +3181,7 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private function __canRead():Bool
 	{
 		if (readable) return true;
-		if (__compressedDecoded) return image != null;
+		if (__compressedDecoded) return __image != null;
 		if (compressedSource == null || __texture == null || !__isValid) return false;
 
 		// Only tried once: a source that fails would fail again.
@@ -3211,7 +3197,7 @@ class BitmapData implements IBitmapDrawable
 		var decoded = data != null ? __texture.__decodeToImage(data) : null;
 		if (decoded == null) return false;
 
-		image = decoded;
+		__image = decoded;
 		// The texture already holds these pixels.
 		__textureVersion = image.version;
 		return true;
@@ -3221,7 +3207,7 @@ class BitmapData implements IBitmapDrawable
 	{
 		if (image != null && image.buffer != null)
 		{
-			this.image = image;
+			__image = image;
 
 			width = image.width;
 			height = image.height;

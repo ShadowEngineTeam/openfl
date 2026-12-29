@@ -2,7 +2,6 @@ package openfl.display;
 
 import lime.graphics.RenderContext;
 import lime.graphics.RenderContextType;
-import lime.graphics.cairo.Cairo;
 import openfl.display.Bitmap;
 import openfl.display.DisplayObject;
 import openfl.display.Tilemap;
@@ -131,9 +130,6 @@ class DisplayObjectRenderer extends EventDispatcher
 
 					displayObject.__customRenderEvent.type = RenderEvent.RENDER_BGFX;
 
-				case CAIRO:
-					displayObject.__customRenderEvent.type = RenderEvent.RENDER_CAIRO;
-
 				default:
 					return;
 			}
@@ -156,51 +152,6 @@ class DisplayObjectRenderer extends EventDispatcher
 	@:noCompletion private function __resize(width:Int, height:Int):Void {}
 
 	@:noCompletion private function __setBlendMode(value:BlendMode):Void {}
-
-	@:noCompletion private function __shouldCacheHardware(displayObject:DisplayObject, value:Null<Bool>):Null<Bool>
-	{
-		if (displayObject == null) return null;
-
-		switch (displayObject.__drawableType)
-		{
-			case SPRITE, STAGE:
-				if (value == true) return true;
-				value = __shouldCacheHardware_DisplayObject(displayObject, value);
-				if (value == true) return true;
-
-				if (displayObject.__children != null)
-				{
-					for (child in displayObject.__children)
-					{
-						value = __shouldCacheHardware_DisplayObject(child, value);
-						if (value == true) return true;
-					}
-				}
-
-				return value;
-
-			case TEXT_FIELD:
-				return value == true ? true : false;
-
-			case TILEMAP:
-				return true;
-
-			default:
-				return __shouldCacheHardware_DisplayObject(displayObject, value);
-		}
-	}
-
-	@:noCompletion private function __shouldCacheHardware_DisplayObject(displayObject:DisplayObject, value:Null<Bool>):Null<Bool>
-	{
-		if (value == true || displayObject.__filters != null) return true;
-
-		if (value == false || (displayObject.__graphics != null && !Context3DGraphics.isCompatible(displayObject.__graphics)))
-		{
-			return false;
-		}
-
-		return null;
-	}
 
 	@:noCompletion private function __updateBufferFilters(displayObject:DisplayObject, renderer:Context3DRenderer, filterWidth:Int, filterHeight:Int):Void
 	{
@@ -444,7 +395,7 @@ class DisplayObjectRenderer extends EventDispatcher
 				// TODO: Handle filters without an intermediate draw
 				if (bitmap.__bitmapData == null
 					|| (bitmap.__filters == null && (renderer.__isHardware()) && bitmap.__cacheBitmap == null)) return false;
-				force = (bitmap.__bitmapData.image != null && bitmap.__bitmapData.image.version != bitmap.__imageVersion)
+				force = (bitmap.__bitmapData.__image != null && bitmap.__bitmapData.__image.version != bitmap.__imageVersion)
 					|| (bitmap.__bitmapData.__texture != null
 						&& !bitmap.__bitmapData.readable
 						&& bitmap.bitmapData.__textureVersion != bitmap.__imageVersion);
@@ -481,28 +432,9 @@ class DisplayObjectRenderer extends EventDispatcher
 				|| (displayObject.__renderDirty && (force || (displayObject.__children != null && displayObject.__children.length > 0)))
 				|| displayObject.opaqueBackground != displayObject.__cacheBitmapBackground);
 			displayObject.__cacheBitmapForceRedraw = false;
-			var softwareDirty = needRender
-				|| (displayObject.__graphics != null && displayObject.__graphics.__softwareDirty)
-				|| !displayObject.__cacheBitmapColorTransform.__equals(colorTransform, true);
 			var hardwareDirty = needRender || (displayObject.__graphics != null && displayObject.__graphics.__hardwareDirty);
 
-			var renderType = renderer.__type;
-
-			if (softwareDirty || hardwareDirty)
-			{
-				#if !openfl_force_gl_cacheasbitmap
-				if (renderer.__isHardware())
-				{
-					if (#if !openfl_disable_gl_cacheasbitmap __shouldCacheHardware(displayObject, null) == false #else true #end)
-					{
-						renderType = CAIRO;
-					}
-				}
-				#end
-
-				if (softwareDirty && renderType == CAIRO) needRender = true;
-				if (hardwareDirty && (renderer.__isHardware())) needRender = true;
-			}
+			if (hardwareDirty) needRender = true;
 
 			var updateTransform = (needRender || !displayObject.__cacheBitmap.__worldTransform.equals(displayObject.__worldTransform));
 			var hasFilters = #if !openfl_disable_filters displayObject.__filters != null #else false #end;
@@ -540,15 +472,6 @@ class DisplayObjectRenderer extends EventDispatcher
 					|| bitmapMatrix.b != displayObject.__cacheBitmapMatrix.b
 					|| bitmapMatrix.c != displayObject.__cacheBitmapMatrix.c
 					|| bitmapMatrix.d != displayObject.__cacheBitmapMatrix.d))
-			{
-				needRender = true;
-			}
-
-			if (!needRender
-				&& !renderer.__isHardware()
-				&& displayObject.__cacheBitmapData != null
-				&& displayObject.__cacheBitmapData.image != null
-				&& displayObject.__cacheBitmapData.image.version < displayObject.__cacheBitmapData.__textureVersion)
 			{
 				needRender = true;
 			}
@@ -799,26 +722,9 @@ class DisplayObjectRenderer extends EventDispatcher
 
 			if (needRender)
 			{
-				if (displayObject.__cacheBitmapRenderer == null || renderType != displayObject.__cacheBitmapRenderer.__type)
+				if (displayObject.__cacheBitmapRenderer == null)
 				{
-					if (__isHardwareType(renderType))
-					{
-						displayObject.__cacheBitmapRenderer = new Context3DRenderer(cast(renderer, Context3DRenderer).__context3D,
-							displayObject.__cacheBitmapData);
-					}
-					else
-					{
-						if (displayObject.__cacheBitmapData.image == null)
-						{
-							var color = displayObject.opaqueBackground != null ? (0xFF << 24) | displayObject.opaqueBackground : 0;
-							if (displayObject.__cacheBitmapData != null) displayObject.__cacheBitmapData.dispose();
-							displayObject.__cacheBitmapData = new BitmapData(bitmapWidth, bitmapHeight, true, color);
-							displayObject.__cacheBitmap.__bitmapData = displayObject.__cacheBitmapData;
-						}
-
-						displayObject.__cacheBitmapRenderer = new CairoRenderer(new Cairo(displayObject.__cacheBitmapData.getSurface()));
-					}
-
+					displayObject.__cacheBitmapRenderer = new Context3DRenderer(cast(renderer, Context3DRenderer).__context3D, displayObject.__cacheBitmapData);
 					displayObject.__cacheBitmapRenderer.__worldTransform = new Matrix();
 					displayObject.__cacheBitmapRenderer.__worldColorTransform = new ColorTransform();
 				}
@@ -851,289 +757,172 @@ class DisplayObjectRenderer extends EventDispatcher
 
 				displayObject.__isCacheBitmapRender = true;
 
-				if (displayObject.__cacheBitmapRenderer.__isHardware())
+				var parentRenderer:Context3DRenderer = cast renderer;
+				var childRenderer:Context3DRenderer = cast displayObject.__cacheBitmapRenderer;
+
+				var context = childRenderer.__context3D;
+
+				var cacheRTT = context.__state.renderToTexture;
+				var cacheRTTDepthStencil = context.__state.renderToTextureDepthStencil;
+				var cacheRTTAntiAlias = context.__state.renderToTextureAntiAlias;
+				var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
+
+				// var cacheFramebuffer = context.__contextState.__currentGLFramebuffer;
+
+				var cacheBlendMode = parentRenderer.__blendMode;
+				parentRenderer.__suspendClipAndMask();
+				childRenderer.__copyShader(parentRenderer);
+				// childRenderer.__copyState (parentRenderer);
+
+				displayObject.__cacheBitmapData.__setUVRect(context, 0, 0, filterWidth, filterHeight);
+				childRenderer.__setRenderTarget(displayObject.__cacheBitmapData);
+				if (displayObject.__cacheBitmapData.__image != null)
+					displayObject.__cacheBitmapData.__textureVersion = displayObject.__cacheBitmapData.__image.version
+					+ 1;
+
+				var hasBuffers = displayObject.__cacheBitmapData.__extraBufferFormats != null
+					&& displayObject.__cacheBitmapData.__extraBufferFormats.length > 0;
+				displayObject.__cacheBitmapData.__drawGL(displayObject, childRenderer, !hasBuffers);
+
+				if (hasBuffers) __updateBufferFilters(displayObject, childRenderer, filterWidth, filterHeight);
+
+				if (hasFilters)
 				{
-					var parentRenderer:Context3DRenderer = cast renderer;
-					var childRenderer:Context3DRenderer = cast displayObject.__cacheBitmapRenderer;
+					var needSecondBitmapData = true;
+					var needCopyOfOriginal = false;
 
-					var context = childRenderer.__context3D;
-
-					var cacheRTT = context.__state.renderToTexture;
-					var cacheRTTDepthStencil = context.__state.renderToTextureDepthStencil;
-					var cacheRTTAntiAlias = context.__state.renderToTextureAntiAlias;
-					var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
-
-					// var cacheFramebuffer = context.__contextState.__currentGLFramebuffer;
-
-					var cacheBlendMode = parentRenderer.__blendMode;
-					parentRenderer.__suspendClipAndMask();
-					childRenderer.__copyShader(parentRenderer);
-					// childRenderer.__copyState (parentRenderer);
-
-					displayObject.__cacheBitmapData.__setUVRect(context, 0, 0, filterWidth, filterHeight);
-					childRenderer.__setRenderTarget(displayObject.__cacheBitmapData);
-					if (displayObject.__cacheBitmapData.image != null)
-						displayObject.__cacheBitmapData.__textureVersion = displayObject.__cacheBitmapData.image.version
-						+ 1;
-
-					var hasBuffers = displayObject.__cacheBitmapData.__extraBufferFormats != null
-						&& displayObject.__cacheBitmapData.__extraBufferFormats.length > 0;
-					displayObject.__cacheBitmapData.__drawGL(displayObject, childRenderer, !hasBuffers);
-
-					if (hasBuffers) __updateBufferFilters(displayObject, childRenderer, filterWidth, filterHeight);
-
-					if (hasFilters)
+					for (filter in displayObject.__filters)
 					{
-						var needSecondBitmapData = true;
-						var needCopyOfOriginal = false;
-
-						for (filter in displayObject.__filters)
-						{
-							// if (filter.__needSecondBitmapData) {
-							// 	needSecondBitmapData = true;
-							// }
-							if (filter.__preserveObject)
-							{
-								needCopyOfOriginal = true;
-							}
-						}
-
-						var bitmap = displayObject.__cacheBitmapData;
-						var bitmap2:BitmapData = null;
-						var bitmap3:BitmapData = null;
-
-						// if (needSecondBitmapData) {
-						if (displayObject.__cacheBitmapData2 == null
-							|| bitmapWidth > displayObject.__cacheBitmapData2.width
-							|| bitmapHeight > displayObject.__cacheBitmapData2.height)
-						{
-							if (displayObject.__cacheBitmapData2 != null && displayObject.__cacheBitmapData2.__texture != null)
-							{
-								displayObject.__cacheBitmapData2.__texture.dispose();
-							}
-
-							displayObject.__cacheBitmapData2 = new BitmapData(bitmapWidth, bitmapHeight, true, 0);
-						}
-						else
-						{
-							displayObject.__cacheBitmapData2.fillRect(displayObject.__cacheBitmapData2.rect, 0);
-							if (displayObject.__cacheBitmapData2.image != null)
-							{
-								displayObject.__cacheBitmapData2.__textureVersion = displayObject.__cacheBitmapData2.image.version + 1;
-							}
-						}
-						displayObject.__cacheBitmapData2.__setUVRect(context, 0, 0, filterWidth, filterHeight);
-						bitmap2 = displayObject.__cacheBitmapData2;
-						bitmap2.isRenderTarget = true;
-						// } else {
-						// 	bitmap2 = bitmapData;
+						// if (filter.__needSecondBitmapData) {
+						// 	needSecondBitmapData = true;
 						// }
-
-						if (needCopyOfOriginal)
+						if (filter.__preserveObject)
 						{
-							if (displayObject.__cacheBitmapData3 == null
-								|| bitmapWidth > displayObject.__cacheBitmapData3.width
-								|| bitmapHeight > displayObject.__cacheBitmapData3.height)
-							{
-								if (displayObject.__cacheBitmapData3 != null && displayObject.__cacheBitmapData3.__texture != null)
-								{
-									displayObject.__cacheBitmapData3.__texture.dispose();
-								}
-
-								displayObject.__cacheBitmapData3 = new BitmapData(bitmapWidth, bitmapHeight, true, 0);
-							}
-							else
-							{
-								displayObject.__cacheBitmapData3.fillRect(displayObject.__cacheBitmapData3.rect, 0);
-								if (displayObject.__cacheBitmapData3.image != null)
-								{
-									displayObject.__cacheBitmapData3.__textureVersion = displayObject.__cacheBitmapData3.image.version + 1;
-								}
-							}
-							displayObject.__cacheBitmapData3.__setUVRect(context, 0, 0, filterWidth, filterHeight);
-							bitmap3 = displayObject.__cacheBitmapData3;
-							bitmap3.isRenderTarget = true;
+							needCopyOfOriginal = true;
 						}
-
-						childRenderer.__setBlendMode(NORMAL);
-						childRenderer.__worldAlpha = 1;
-						childRenderer.__worldTransform.identity();
-						childRenderer.__worldColorTransform.__identity();
-
-						// var sourceRect = bitmap.rect;
-						// if (__tempPoint == null) __tempPoint = new Point ();
-						// var destPoint = __tempPoint;
-						var shader:Shader;
-						var cacheBitmap:BitmapData;
-
-						for (filter in displayObject.__filters)
-						{
-							if (filter.__preserveObject)
-							{
-								childRenderer.__setRenderTarget(bitmap3);
-								childRenderer.__renderFilterPass(bitmap, childRenderer.__defaultDisplayShader, filter.__smooth);
-							}
-
-							for (i in 0...filter.__numShaderPasses)
-							{
-								shader = filter.__initShader(childRenderer, i, filter.__preserveObject ? bitmap3 : null);
-								childRenderer.__setBlendMode(filter.__shaderBlendMode);
-								childRenderer.__setRenderTarget(bitmap2);
-								childRenderer.__renderFilterPass(bitmap, shader, filter.__smooth);
-
-								cacheBitmap = bitmap;
-								bitmap = bitmap2;
-								bitmap2 = cacheBitmap;
-							}
-
-							filter.__renderDirty = false;
-						}
-
-						if (displayObject.__cacheBitmapData != bitmap)
-						{
-							cacheBitmap = displayObject.__cacheBitmapData;
-							displayObject.__cacheBitmapData = bitmap;
-							displayObject.__cacheBitmapData2 = cacheBitmap;
-						}
-
-						displayObject.__cacheBitmap.__bitmapData = displayObject.__cacheBitmapData;
 					}
 
-					parentRenderer.__blendMode = NORMAL;
-					parentRenderer.__setBlendMode(cacheBlendMode);
-					parentRenderer.__copyShader(childRenderer);
+					var bitmap = displayObject.__cacheBitmapData;
+					var bitmap2:BitmapData = null;
+					var bitmap3:BitmapData = null;
 
-					if (cacheRTT != null)
+					// if (needSecondBitmapData) {
+					if (displayObject.__cacheBitmapData2 == null
+						|| bitmapWidth > displayObject.__cacheBitmapData2.width
+						|| bitmapHeight > displayObject.__cacheBitmapData2.height)
 					{
-						context.setRenderToTexture(cacheRTT, cacheRTTDepthStencil, cacheRTTAntiAlias, cacheRTTSurfaceSelector);
+						if (displayObject.__cacheBitmapData2 != null && displayObject.__cacheBitmapData2.__texture != null)
+						{
+							displayObject.__cacheBitmapData2.__texture.dispose();
+						}
+
+						displayObject.__cacheBitmapData2 = new BitmapData(bitmapWidth, bitmapHeight, true, 0);
 					}
 					else
 					{
-						context.setRenderToBackBuffer();
-					}
-
-					// context.__bindGLFramebuffer (cacheFramebuffer);
-
-					// parentRenderer.__restoreState (childRenderer);
-					parentRenderer.__resumeClipAndMask(childRenderer);
-					parentRenderer.setViewport();
-
-					displayObject.__cacheBitmapColorTransform.__copyFrom(colorTransform);
-				}
-				else
-				{
-					displayObject.__cacheBitmapData.__drawCairo(displayObject, cast displayObject.__cacheBitmapRenderer);
-
-					if (hasFilters)
-					{
-						var needSecondBitmapData = false;
-						var needCopyOfOriginal = false;
-
-						for (filter in displayObject.__filters)
+						displayObject.__cacheBitmapData2.fillRect(displayObject.__cacheBitmapData2.rect, 0);
+						if (displayObject.__cacheBitmapData2.__image != null)
 						{
-							if (filter.__needSecondBitmapData)
-							{
-								needSecondBitmapData = true;
-							}
-							if (filter.__preserveObject)
-							{
-								needCopyOfOriginal = true;
-							}
+							displayObject.__cacheBitmapData2.__textureVersion = displayObject.__cacheBitmapData2.__image.version + 1;
 						}
+					}
+					displayObject.__cacheBitmapData2.__setUVRect(context, 0, 0, filterWidth, filterHeight);
+					bitmap2 = displayObject.__cacheBitmapData2;
+					bitmap2.isRenderTarget = true;
+					// } else {
+					// 	bitmap2 = bitmapData;
+					// }
 
-						var bitmap = displayObject.__cacheBitmapData;
-						var bitmap2:BitmapData = null;
-						var bitmap3:BitmapData = null;
-
-						if (needSecondBitmapData)
+					if (needCopyOfOriginal)
+					{
+						if (displayObject.__cacheBitmapData3 == null
+							|| bitmapWidth > displayObject.__cacheBitmapData3.width
+							|| bitmapHeight > displayObject.__cacheBitmapData3.height)
 						{
-							if (displayObject.__cacheBitmapData2 == null
-								|| displayObject.__cacheBitmapData2.image == null
-								|| bitmapWidth > displayObject.__cacheBitmapData2.width
-								|| bitmapHeight > displayObject.__cacheBitmapData2.height)
+							if (displayObject.__cacheBitmapData3 != null && displayObject.__cacheBitmapData3.__texture != null)
 							{
-								displayObject.__cacheBitmapData2 = new BitmapData(bitmapWidth, bitmapHeight, true, 0);
+								displayObject.__cacheBitmapData3.__texture.dispose();
 							}
-							else
-							{
-								displayObject.__cacheBitmapData2.fillRect(displayObject.__cacheBitmapData2.rect, 0);
-							}
-							bitmap2 = displayObject.__cacheBitmapData2;
+
+							displayObject.__cacheBitmapData3 = new BitmapData(bitmapWidth, bitmapHeight, true, 0);
 						}
 						else
 						{
-							bitmap2 = bitmap;
-						}
-
-						if (needCopyOfOriginal)
-						{
-							if (displayObject.__cacheBitmapData3 == null
-								|| displayObject.__cacheBitmapData3.image == null
-								|| bitmapWidth > displayObject.__cacheBitmapData3.width
-								|| bitmapHeight > displayObject.__cacheBitmapData3.height)
+							displayObject.__cacheBitmapData3.fillRect(displayObject.__cacheBitmapData3.rect, 0);
+							if (displayObject.__cacheBitmapData3.__image != null)
 							{
-								displayObject.__cacheBitmapData3 = new BitmapData(bitmapWidth, bitmapHeight, true, 0);
-							}
-							else
-							{
-								displayObject.__cacheBitmapData3.fillRect(displayObject.__cacheBitmapData3.rect, 0);
-							}
-							bitmap3 = displayObject.__cacheBitmapData3;
-						}
-
-						if (displayObject.__tempPoint == null) displayObject.__tempPoint = new Point();
-						var destPoint = displayObject.__tempPoint;
-						var cacheBitmap:BitmapData;
-						var lastBitmap:BitmapData;
-
-						for (filter in displayObject.__filters)
-						{
-							if (filter.__preserveObject)
-							{
-								bitmap3.copyPixels(bitmap, bitmap.rect, destPoint);
-							}
-
-							lastBitmap = filter.__applyFilter(bitmap2, bitmap, bitmap.rect, destPoint);
-
-							if (filter.__preserveObject)
-							{
-								lastBitmap.draw(bitmap3, null,
-									displayObject.__objectTransform != null ? displayObject.__objectTransform.__colorTransform : null);
-							}
-							filter.__renderDirty = false;
-
-							if (needSecondBitmapData && lastBitmap == bitmap2)
-							{
-								cacheBitmap = bitmap;
-								bitmap = bitmap2;
-								bitmap2 = cacheBitmap;
+								displayObject.__cacheBitmapData3.__textureVersion = displayObject.__cacheBitmapData3.__image.version + 1;
 							}
 						}
-
-						if (displayObject.__cacheBitmapData != bitmap)
-						{
-							// TODO: Fix issue with swapping __cacheBitmap.__bitmapData
-							// __cacheBitmapData.copyPixels (bitmap, bitmap.rect, destPoint);
-
-							// Adding __cacheBitmapRenderer = null; makes this work
-							cacheBitmap = displayObject.__cacheBitmapData;
-							displayObject.__cacheBitmapData = bitmap;
-							displayObject.__cacheBitmapData2 = cacheBitmap;
-							displayObject.__cacheBitmap.__bitmapData = displayObject.__cacheBitmapData;
-							displayObject.__cacheBitmapRenderer = null;
-						}
-
-						displayObject.__cacheBitmap.__imageVersion = displayObject.__cacheBitmapData.__textureVersion;
+						displayObject.__cacheBitmapData3.__setUVRect(context, 0, 0, filterWidth, filterHeight);
+						bitmap3 = displayObject.__cacheBitmapData3;
+						bitmap3.isRenderTarget = true;
 					}
 
-					displayObject.__cacheBitmapColorTransform.__copyFrom(colorTransform);
+					childRenderer.__setBlendMode(NORMAL);
+					childRenderer.__worldAlpha = 1;
+					childRenderer.__worldTransform.identity();
+					childRenderer.__worldColorTransform.__identity();
 
-					if (!displayObject.__cacheBitmapColorTransform.__isDefault(true))
+					// var sourceRect = bitmap.rect;
+					// if (__tempPoint == null) __tempPoint = new Point ();
+					// var destPoint = __tempPoint;
+					var shader:Shader;
+					var cacheBitmap:BitmapData;
+
+					for (filter in displayObject.__filters)
 					{
-						displayObject.__cacheBitmapColorTransform.alphaMultiplier = 1;
-						displayObject.__cacheBitmapData.colorTransform(displayObject.__cacheBitmapData.rect, displayObject.__cacheBitmapColorTransform);
+						if (filter.__preserveObject)
+						{
+							childRenderer.__setRenderTarget(bitmap3);
+							childRenderer.__renderFilterPass(bitmap, childRenderer.__defaultDisplayShader, filter.__smooth);
+						}
+
+						for (i in 0...filter.__numShaderPasses)
+						{
+							shader = filter.__initShader(childRenderer, i, filter.__preserveObject ? bitmap3 : null);
+							childRenderer.__setBlendMode(filter.__shaderBlendMode);
+							childRenderer.__setRenderTarget(bitmap2);
+							childRenderer.__renderFilterPass(bitmap, shader, filter.__smooth);
+
+							cacheBitmap = bitmap;
+							bitmap = bitmap2;
+							bitmap2 = cacheBitmap;
+						}
+
+						filter.__renderDirty = false;
 					}
+
+					if (displayObject.__cacheBitmapData != bitmap)
+					{
+						cacheBitmap = displayObject.__cacheBitmapData;
+						displayObject.__cacheBitmapData = bitmap;
+						displayObject.__cacheBitmapData2 = cacheBitmap;
+					}
+
+					displayObject.__cacheBitmap.__bitmapData = displayObject.__cacheBitmapData;
 				}
+
+				parentRenderer.__blendMode = NORMAL;
+				parentRenderer.__setBlendMode(cacheBlendMode);
+				parentRenderer.__copyShader(childRenderer);
+
+				if (cacheRTT != null)
+				{
+					context.setRenderToTexture(cacheRTT, cacheRTTDepthStencil, cacheRTTAntiAlias, cacheRTTSurfaceSelector);
+				}
+				else
+				{
+					context.setRenderToBackBuffer();
+				}
+
+				// context.__bindGLFramebuffer (cacheFramebuffer);
+
+				// parentRenderer.__restoreState (childRenderer);
+				parentRenderer.__resumeClipAndMask(childRenderer);
+				parentRenderer.setViewport();
+
+				displayObject.__cacheBitmapColorTransform.__copyFrom(colorTransform);
 
 				displayObject.__isCacheBitmapRender = false;
 

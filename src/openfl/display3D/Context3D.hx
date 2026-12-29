@@ -1373,6 +1373,11 @@ class Context3D extends EventDispatcher
 		return cast(__backend, openfl.display3D.backends.bgfx.BGFXContext3D).__blitTexture(dst, src, width, height);
 	}
 
+	@:noCompletion public function __readTexture(texture:TextureBase, pixels:lime.utils.UInt8Array):Bool
+	{
+		return cast(__backend, openfl.display3D.backends.bgfx.BGFXContext3D).__readTexture(texture, pixels);
+	}
+
 	@:noCompletion public function __clearRenderTarget(framebuffer:lime.graphics.bgfx.BGFXFrameBuffer, width:Int, height:Int):Void
 	{
 		if (__bgfx == null || __backend == null) return;

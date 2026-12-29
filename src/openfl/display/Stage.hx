@@ -1056,11 +1056,6 @@ class Stage extends DisplayObjectContainer implements IModule
 				__renderer = new Context3DRenderer(context3D);
 				#end
 
-			case CAIRO:
-				#if lime_cairo
-				__renderer = new CairoRenderer(window.context.cairo);
-				#end
-
 			default:
 		}
 
@@ -2027,13 +2022,6 @@ class Stage extends DisplayObjectContainer implements IModule
 
 			if (shouldRender)
 			{
-				if (__renderer.__type == CAIRO)
-				{
-					#if lime_cairo
-					cast(__renderer, CairoRenderer).cairo = context.cairo;
-					#end
-				}
-
 				if (context3D == null)
 				{
 					__renderer.__clear();

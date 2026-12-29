@@ -1,38 +1,35 @@
 package openfl.display._internal;
 
-import lime.graphics.cairo.Cairo;
-import lime.graphics.cairo.CairoAntialias;
-import lime.graphics.cairo.CairoFTFontFace;
-import lime.graphics.cairo.CairoFontOptions;
-import lime.graphics.cairo.CairoGlyph;
-import lime.graphics.cairo.CairoHintMetrics;
-import lime.graphics.cairo.CairoHintStyle;
+import lime.utils.Float32Array;
 import openfl.display.BitmapData;
-import openfl.display.CairoRenderer;
+import openfl.display.Context3DRenderer;
 import openfl.display.Graphics;
+import openfl.display._internal.NanoVGCanvas.NanoVGSource;
 import openfl.geom.Matrix;
 import openfl.geom.Rectangle;
 import openfl.text.Font;
 import openfl.text.TextField;
 import openfl.text._internal.TextEngine;
 
+@:access(openfl.display.DisplayObjectRenderer)
+@:access(openfl.display.Context3DRenderer)
 @:access(openfl.display.BitmapData)
 @:access(openfl.display.Graphics)
 @:access(openfl.geom.Matrix)
 @:access(openfl.text.TextField)
 @SuppressWarnings("checkstyle:FieldDocComment")
-class CairoTextField
+class NanoVGTextField
 {
-	public static function render(textField:TextField, renderer:CairoRenderer, transform:Matrix):Void
+	private static var glyphData:Float32Array = new Float32Array(3 * 64);
+
+	public static function render(textField:TextField, renderer:Context3DRenderer):Void
 	{
-		#if lime_cairo
 		var textEngine = textField.__textEngine;
 		// textBounds maximizes rendering efficiency by clipping the rectangle to a minimal size containing only the text. Measurements
 		// will always be smaller than bounds.
 		var useTextBounds = !(textEngine.background || textEngine.border);
 		var bounds = useTextBounds ? textEngine.textBounds : textEngine.bounds;
 		var graphics = textField.__graphics;
-		var cairo = graphics.__cairo;
 		var cursorOffsetX = 0.0;
 
 		if (textField.__dirty)
@@ -98,7 +95,7 @@ class CairoTextField
 			graphics.__softwareDirty = true;
 		}
 
-		graphics.__update(renderer.__worldTransform, pixelRatio);
+		graphics.__update(Matrix.__identity, pixelRatio);
 
 		var width = Math.round(graphics.__width * pixelRatio);
 		var height = Math.round(graphics.__height * pixelRatio);
@@ -106,22 +103,17 @@ class CairoTextField
 		var renderable = (textEngine.border || textEngine.background || textEngine.text != null);
 		var needsUpscaling = false;
 
-		if (cairo != null)
+		if (graphics.__bitmap != null)
 		{
-			// var surface:CairoImageSurface = cast cairo.target;
-			var surface = graphics.__bitmap.getSurface();
-
-			if (graphics.__softwareDirty && (width > surface.width || height > surface.height))
+			if (graphics.__softwareDirty && (width > graphics.__bitmap.width || height > graphics.__bitmap.height))
 			{
 				needsUpscaling = true;
 			}
 
 			if (!renderable || needsUpscaling || width <= 0 || height <= 0)
 			{
-				graphics.__cairo = null;
-				graphics.__bitmap = null;
+				graphics.__disposeBitmap();
 				graphics.__visible = false;
-				cairo = null;
 			}
 		}
 
@@ -134,7 +126,9 @@ class CairoTextField
 			return;
 		}
 
-		if (cairo == null)
+		var context = renderer.__context3D;
+
+		if (graphics.__bitmap == null)
 		{
 			var bitmapWidth = needsUpscaling ? Std.int(width * 1.25) : width;
 			var bitmapHeight = needsUpscaling ? Std.int(height * 1.25) : height;
@@ -149,90 +143,43 @@ class CairoTextField
 				bitmapHeight = Graphics.maxTextureHeight;
 			}
 
-			var bitmap = new BitmapData(bitmapWidth, bitmapHeight, true, 0);
-			var surface = bitmap.getSurface();
-			graphics.__cairo = new Cairo(surface);
+			graphics.__bitmap = BitmapData.fromTexture(context.createRectangleTexture(bitmapWidth, bitmapHeight, BGRA, true), false);
 			graphics.__visible = true;
 			graphics.__managed = true;
-
-			graphics.__bitmap = bitmap;
-
-			cairo = graphics.__cairo;
 		}
-		else
-		{
-			cairo.identityMatrix();
-			cairo.resetClip();
 
-			cairo.setOperator(CLEAR);
-			cairo.paint();
-			cairo.setOperator(OVER);
-		}
+		var canvas = new NanoVGCanvas();
+		if (!canvas.begin(context, graphics.__bitmap.__texture, false)) return;
 
 		graphics.__bitmapScaleX = pixelRatio;
 		graphics.__bitmapScaleY = pixelRatio;
 
-		var options = new CairoFontOptions();
-
-		if (textEngine.antiAliasType == ADVANCED && textEngine.sharpness == 400)
-		{
-			options.hintStyle = CairoHintStyle.NONE;
-			options.hintMetrics = CairoHintMetrics.OFF;
-			options.antialias = CairoAntialias.NONE;
-		}
-		else
-		{
-			options.hintStyle = CairoHintStyle.SLIGHT;
-			options.hintMetrics = CairoHintMetrics.OFF;
-			options.antialias = CairoAntialias.GOOD;
-		}
-
-		cairo.fontOptions = options;
+		var aliased = textEngine.antiAliasType == ADVANCED && textEngine.sharpness == 400;
 
 		var matrix = Matrix.__pool.get();
 		matrix.copyFrom(graphics.__renderTransform);
 		matrix.scale(pixelRatio, pixelRatio);
 
-		renderer.applyMatrix(matrix, cairo);
+		canvas.setMatrix(matrix);
 
 		Matrix.__pool.release(matrix);
 
-		if (textEngine.border)
-		{
-			cairo.rectangle(0.5, 0.5, Std.int(bounds.width - 1), Std.int(bounds.height - 1));
-		}
-		else
-		{
-			cairo.rectangle(0, 0, bounds.width, bounds.height);
-		}
-
 		if (textEngine.background)
 		{
-			var color = textEngine.backgroundColor;
-			var r = ((color & 0xFF0000) >>> 16) / 0xFF;
-			var g = ((color & 0x00FF00) >>> 8) / 0xFF;
-			var b = (color & 0x0000FF) / 0xFF;
-
-			cairo.setSourceRGB(r, g, b);
-			cairo.fillPreserve();
+			fillRect(canvas, 0, 0, bounds.width, bounds.height, textEngine.backgroundColor);
 		}
 
 		if (textEngine.border)
 		{
-			var color = textEngine.borderColor;
-			var r = ((color & 0xFF0000) >>> 16) / 0xFF;
-			var g = ((color & 0x00FF00) >>> 8) / 0xFF;
-			var b = (color & 0x0000FF) / 0xFF;
-
-			cairo.setSourceRGB(r, g, b);
-			cairo.lineWidth = 1;
-			cairo.stroke();
+			canvas.newPath();
+			canvas.rectangle(0.5, 0.5, Std.int(bounds.width - 1), Std.int(bounds.height - 1));
+			canvas.lineWidth = 1;
+			canvas.stroke(NanoVGSource.fromColor(textEngine.borderColor));
 		}
 
 		if (textEngine.text != null && textEngine.text != "")
 		{
-			cairo.rectangle(0, 0, bounds.width - (textField.border ? 1 : 0), bounds.height - (textField.border ? 1 : 0));
-			cairo.clip();
+			canvas.clipRect(0, 0, bounds.width - (textField.border ? 1 : 0), bounds.height - (textField.border ? 1 : 0));
 
 			var text = textEngine.text;
 
@@ -245,9 +192,6 @@ class CairoTextField
 			}
 
 			var color:Int;
-			var r:Float;
-			var g:Float;
-			var b:Float;
 			var font:Font;
 			var size:Int;
 			var advance:Float;
@@ -258,58 +202,33 @@ class CairoTextField
 				if (group.lineIndex > textEngine.bottomScrollV - 1) break;
 
 				color = group.format.color;
-				r = ((color & 0xFF0000) >>> 16) / 0xFF;
-				g = ((color & 0x00FF00) >>> 8) / 0xFF;
-				b = (color & 0x0000FF) / 0xFF;
-
-				cairo.setSourceRGB(r, g, b);
-
 				font = TextEngine.getFontInstance(group.format);
 
 				if (font != null && group.format.size != null)
 				{
-					if (textEngine.__cairoFont != null)
-					{
-						if (textEngine.__font != font)
-						{
-							textEngine.__cairoFont = null;
-						}
-					}
-
-					if (textEngine.__cairoFont == null)
-					{
-						textEngine.__font = font;
-						textEngine.__cairoFont = CairoFTFontFace.create(font, 0);
-					}
-
-					cairo.fontFace = textEngine.__cairoFont;
-
 					size = Std.int(group.format.size);
-					cairo.setFontSize(size);
 
-					cairo.moveTo(group.offsetX + scrollX - bounds.x, group.offsetY + group.ascent + scrollY - bounds.y);
-
-					#if openfl_cairo_show_text
-					cairo.showText(text.substring(group.startIndex, group.endIndex));
-					#else
-					// TODO: Improve performance
-
-					cairo.translate(0, 0);
-
-					var glyphs:Array<CairoGlyph> = [];
+					var count = 0;
 					var x:Float = group.offsetX + scrollX - bounds.x;
 					var y:Float = group.offsetY + group.ascent + scrollY - bounds.y;
+
+					if (glyphData.length < group.positions.length * 3)
+					{
+						glyphData = new Float32Array(group.positions.length * 6);
+					}
 
 					for (position in group.positions)
 					{
 						if (position == null || position.glyph == 0) continue;
-						glyphs.push(new CairoGlyph(position.glyph, x + position.offset.x + 0.5, y - position.offset.y + 0.5));
+						glyphData[count * 3] = position.glyph;
+						glyphData[count * 3 + 1] = x + position.offset.x;
+						glyphData[count * 3 + 2] = y - position.offset.y;
+						count++;
 						x += position.advance.x;
 						y -= position.advance.y;
 					}
 
-					cairo.showGlyphs(glyphs);
-					#end
+					canvas.glyphs(font, size, aliased, color, glyphData, count);
 
 					if (textField.__caretIndex > -1 && textEngine.selectable)
 					{
@@ -334,17 +253,8 @@ class CairoTextField
 									scrollY += textEngine.lineHeights[i - 1];
 								}
 
-								cairo.moveTo(Math.floor(group.offsetX + advance) + 0.5 - textField.scrollH - bounds.x, scrollY + 2.5 - bounds.y);
-								cairo.lineWidth = 1;
-								cairo.lineTo(Math.floor(group.offsetX + advance)
-									+ 0.5
-									- textField.scrollH
-									- bounds.x,
-									scrollY
-									+ TextEngine.getFormatHeight(textField.defaultTextFormat)
-									- 1
-									- bounds.y);
-								cairo.stroke();
+								fillRect(canvas, Math.floor(group.offsetX + advance) - textField.scrollH - bounds.x, scrollY + 2.5 - bounds.y, 1,
+									TextEngine.getFormatHeight(textField.defaultTextFormat) - 3.5, color);
 							}
 						}
 						else if ((group.startIndex <= textField.__caretIndex && group.endIndex >= textField.__caretIndex)
@@ -386,27 +296,20 @@ class CairoTextField
 
 							if (start != null && end != null)
 							{
-								cairo.setSourceRGB(0, 0, 0);
-								cairo.rectangle(scrollX + start.x - bounds.x, start.y + scrollY, end.x - start.x, group.height);
-								cairo.fill();
-								cairo.setSourceRGB(1, 1, 1);
-
-								// TODO: draw only once
-
-								var selectedGylphs:Array<CairoGlyph> = [];
+								fillRect(canvas, scrollX + start.x - bounds.x, start.y + scrollY, end.x - start.x, group.height, 0);
 
 								selectionStart -= group.startIndex;
 								selectionEnd -= group.startIndex;
-								if (selectionEnd > glyphs.length)
+								if (selectionEnd > count)
 								{
-									selectionEnd = glyphs.length;
+									selectionEnd = count;
 								}
 
-								for (i in selectionStart...selectionEnd)
-									selectedGylphs.push(glyphs[i]);
-								cairo.showGlyphs(selectedGylphs);
-
-								// TODO: Avoid creating glyph array every time.
+								if (selectionEnd > selectionStart)
+								{
+									canvas.glyphs(font, size, aliased, 0xFFFFFF, glyphData.subarray(selectionStart * 3, selectionEnd * 3),
+										selectionEnd - selectionStart);
+								}
 							}
 						}
 					}
@@ -433,14 +336,9 @@ class CairoTextField
 							underlinePosition = Math.floor(group.ascent * 0.185) + 0.5;
 						}
 
-						cairo.newPath();
-						cairo.lineWidth = underlineThickness;
 						var x = group.offsetX + scrollX - bounds.x;
 						var y = group.offsetY + scrollY + group.ascent - bounds.y + underlinePosition;
-						cairo.moveTo(x, y);
-						cairo.lineTo(x + group.width, y);
-						cairo.stroke();
-						cairo.closePath();
+						fillRect(canvas, x, y - underlineThickness / 2, group.width, underlineThickness, color);
 					}
 
 					if (group.format.strikethrough)
@@ -464,14 +362,9 @@ class CairoTextField
 							strikethroughPosition = -group.ascent / 3.0;
 						}
 
-						cairo.newPath();
-						cairo.lineWidth = strikethroughThickness;
 						var x = group.offsetX + scrollX - bounds.x;
 						var y = group.offsetY + scrollY + group.ascent - bounds.y + strikethroughPosition;
-						cairo.moveTo(x, y);
-						cairo.lineTo(x + group.width, y);
-						cairo.stroke();
-						cairo.closePath();
+						fillRect(canvas, x, y - strikethroughThickness / 2, group.width, strikethroughThickness, color);
 					}
 				}
 			}
@@ -486,50 +379,20 @@ class CairoTextField
 				scrollY += textEngine.lineHeights[i];
 			}
 
-			var color = textField.defaultTextFormat.color;
-			var r = ((color & 0xFF0000) >>> 16) / 0xFF;
-			var g = ((color & 0x00FF00) >>> 8) / 0xFF;
-			var b = (color & 0x0000FF) / 0xFF;
-
-			cairo.setSourceRGB(r, g, b);
-
-			cairo.newPath();
-			cairo.moveTo(scrollX + 2.5, scrollY + 2.5);
-			cairo.lineWidth = 1;
-			cairo.lineTo(scrollX + 2.5, scrollY + TextEngine.getFormatHeight(textField.defaultTextFormat) - 1);
-			cairo.stroke();
-			cairo.closePath();
+			fillRect(canvas, scrollX + 2, scrollY + 2.5, 1, TextEngine.getFormatHeight(textField.defaultTextFormat) - 3.5,
+				textField.defaultTextFormat.color);
 		}
 
-		graphics.__bitmap.image.dirty = true;
-		graphics.__bitmap.image.version++;
+		canvas.end();
 		textField.__dirty = false;
 		graphics.__softwareDirty = false;
 		graphics.__dirty = false;
-		#end
 	}
 
-	public static inline function renderDrawable(textField:TextField, renderer:CairoRenderer):Void
+	private static function fillRect(canvas:NanoVGCanvas, x:Float, y:Float, width:Float, height:Float, color:Int):Void
 	{
-		#if lime_cairo
-		renderer.__updateCacheBitmap(textField, textField.__dirty);
-
-		if (textField.__cacheBitmap != null && !textField.__isCacheBitmapRender)
-		{
-			CairoBitmap.render(textField.__cacheBitmap, renderer);
-		}
-		else
-		{
-			CairoTextField.render(textField, renderer, textField.__worldTransform);
-			CairoDisplayObject.render(textField, renderer);
-		}
-
-		renderer.__renderEvent(textField);
-		#end
-	}
-
-	public static inline function renderDrawableMask(textField:TextField, renderer:CairoRenderer):Void
-	{
-		CairoDisplayObject.renderDrawableMask(textField, renderer);
+		canvas.newPath();
+		canvas.rectangle(x, y, width, height);
+		canvas.fill(NanoVGSource.fromColor(color));
 	}
 }

@@ -269,12 +269,6 @@ class Stage3D extends EventDispatcher
 		var stage = __stage;
 		var renderer = stage.__renderer;
 
-		if (renderer.__type == CAIRO)
-		{
-			__dispatchError();
-			return;
-		}
-
 		if (renderer.__isHardware())
 		{
 			#if openfl_share_context
