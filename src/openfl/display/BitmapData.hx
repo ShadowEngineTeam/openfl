@@ -2229,13 +2229,8 @@ class BitmapData implements IBitmapDrawable
 
 		if (__paint != null)
 		{
-			// A frame buffer is not worth it for a few pixels
-			if (__texture == null && !isRenderTarget && width * height <= 256) __paintImage();
-			else
-			{
-				__flushPaint(context);
-				return __texture;
-			}
+			__flushPaint(context);
+			return __texture;
 		}
 
 		if (__texture == null || __textureContext != context.__context)
