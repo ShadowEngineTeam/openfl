@@ -6,3 +6,4 @@
 @keyframes openflRing { to { transform: rotate(360deg); } }
 #statusBar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: rgba(36, 175, 196, 0.25); }
 #statusFill { border-radius: 3px; background: #24afc4; }
+#statusDots { display: none; }
