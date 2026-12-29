@@ -119,7 +119,7 @@ import openfl.utils.ObjectPool;
 		__bitmapScaleX = 1;
 		__bitmapScaleY = 1;
 
-		__shaderBufferPool = new ObjectPool<ShaderBuffer>(function() return new ShaderBuffer());
+		__shaderBufferPool = new ObjectPool<ShaderBuffer>(function() return new ShaderBuffer(), function(buffer) buffer.release());
 		__usedShaderBuffers = [];
 	}
 
@@ -392,7 +392,7 @@ import openfl.utils.ObjectPool;
 		{
 			if (__shaderBufferPool == null)
 			{
-				__shaderBufferPool = new ObjectPool<ShaderBuffer>(function() return new ShaderBuffer());
+				__shaderBufferPool = new ObjectPool<ShaderBuffer>(function() return new ShaderBuffer(), function(buffer) buffer.release());
 				__usedShaderBuffers = [];
 			}
 

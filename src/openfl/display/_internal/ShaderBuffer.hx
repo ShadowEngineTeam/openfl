@@ -118,6 +118,17 @@ class ShaderBuffer
 		overrideAllInternal = true;
 	}
 
+	/** Lets go of the shader and its bitmaps, as the buffer is kept for reuse. **/
+	public function release():Void
+	{
+		shader = null;
+		inputs.resize(0);
+		inputRefs.resize(0);
+		paramRefs_Bool.resize(0);
+		paramRefs_Float.resize(0);
+		paramRefs_Int.resize(0);
+	}
+
 	public function update(shader:GraphicsShader):Void
 	{
 		inputCount = 0;

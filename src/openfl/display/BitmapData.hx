@@ -1261,6 +1261,8 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public static function fromBytes(bytes:ByteArray, rawAlpha:ByteArray = null, hardware:Bool = false):BitmapData
 	{
+		if (bytes == null) return null;
+
 		if (ASTCTexture.isBytesASTC(bytes) || BCTexture.isBytesBC(bytes))
 		{
 			var texture:TextureBase = BCTexture.isBytesBC(bytes) ? Lib.current.stage.context3D.createBCTexture(bytes) : Lib.current.stage.context3D.createASTCTexture(bytes);
