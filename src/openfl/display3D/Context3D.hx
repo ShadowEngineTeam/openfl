@@ -888,13 +888,22 @@ class Context3D extends EventDispatcher
 		return __backend.isASTCSupported();
 
 	/**
+		Checks whether the GPU supports a BC texture format.
+
+		@param format The format to check, from `BC1` to `BC7`.
+		@return `true` if textures of the format can be used on this device without decoding them, `false` otherwise.
+	**/
+	public function isBCSupported(format:lime.graphics.bgfx.BGFXTextureFormat):Bool
+		return (__bgfx.getCaps().formats[format] & __bgfx.CAPS_FORMAT_TEXTURE_2D) != 0;
+
+	/**
 		Checks whether the GPU supports S3TC (BC1-BC3) textures. Kept for code written
 		for FunkinCrew's OpenFL.
 
 		@return `true` if S3TC textures can be used on this device, `false` otherwise.
 	**/
 	public function isS3TCSupported():Bool
-		return (__bgfx.getCaps().formats[lime.graphics.bgfx.BGFXTextureFormat.BC1] & __bgfx.CAPS_FORMAT_TEXTURE_2D) != 0;
+		return isBCSupported(BC1);
 
 	/**
 		Creates a MultiBufferTexture object, backed by one render target per requested format.

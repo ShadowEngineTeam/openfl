@@ -300,11 +300,13 @@ class TextureBase extends EventDispatcher
 		final bytes:haxe.io.Bytes = cast data;
 		var pixels:UInt8Array = new UInt8Array(bytes, offset, size);
 		var uploadFormat:BGFXTextureFormat = format;
-		final required:Int = srgb ? bgfx.CAPS_FORMAT_TEXTURE_2D_SRGB : bgfx.CAPS_FORMAT_TEXTURE_2D;
-		// WebGPU and WebGL's BC extensions require aligned base levels. Keep the original atlas dimensions when decoding.
+		final supported:Bool = (caps.formats[format] & (srgb ? bgfx.CAPS_FORMAT_TEXTURE_2D_SRGB : bgfx.CAPS_FORMAT_TEXTURE_2D)) != 0;
+		// WebGPU and WebGL's BC extensions require aligned base levels
 		final requiresAlignment:Bool = caps.rendererType == BGFXRendererType.WEBGPU || !isASTC;
 		final aligned:Bool = __width % blockWidth == 0 && __height % blockHeight == 0;
-		if ((caps.formats[format] & required) == 0 || (requiresAlignment && !aligned))
+		if (supported && requiresAlignment && !aligned && !srgb && __uploadUnalignedTexture(pixels, format, blockWidth, blockHeight)) return true;
+
+		if (!supported || (requiresAlignment && !aligned))
 		{
 			final decodedSize:Float = __width * 4.0 * __height;
 			if (decodedSize > 0x7FFFFFFF) return false;
@@ -327,6 +329,34 @@ class TextureBase extends EventDispatcher
 		__textureID = texture;
 		__memoryUsage = pixels.length;
 		return true;
+	}
+
+	// Uploads the whole blocks to a texture of their size, and has the GPU copy the image out of it
+	@:noCompletion private function __uploadUnalignedTexture(pixels:UInt8Array, format:BGFXTextureFormat, blockWidth:Int, blockHeight:Int):Bool
+	{
+		final bgfx:BGFXRenderContext = __context.bgfx;
+		final maxSize:Int = bgfx.getCaps().limits.maxTextureSize;
+
+		final blocks:TextureBase = new TextureBase(__context);
+		blocks.__width = Math.ceil(__width / blockWidth) * blockWidth;
+		blocks.__height = Math.ceil(__height / blockHeight) * blockHeight;
+		if (blocks.__width > maxSize || blocks.__height > maxSize) return false;
+
+		blocks.__textureID = bgfx.createTexture2D(blocks.__width, blocks.__height, false, 1, format, Int64.make(0, 0), bgfx.copy(pixels));
+		if (blocks.__textureID == null) return false;
+
+		dispose();
+		__format = BGFXTextureFormat.RGBA8;
+		__internalFormat = BGFXTextureFormat.RGBA8;
+		__memoryUsage = __width * __height * 4;
+
+		final copied:Bool = __getFramebuffer(false, 0, 0) != null && __context.__blitTexture(this, blocks, __width, __height);
+		blocks.dispose();
+
+		// There are only so many framebuffers, and nothing else is drawn into this one
+		if (copied) __destroyBGFXFramebuffer();
+		else dispose();
+		return copied;
 	}
 	#end
 
