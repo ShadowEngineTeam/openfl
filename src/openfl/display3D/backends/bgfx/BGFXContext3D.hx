@@ -11,6 +11,7 @@ import lime.graphics.bgfx.BGFXAttribType;
 import lime.graphics.bgfx.BGFXFrameBuffer;
 import lime.graphics.bgfx.BGFXProgram;
 import lime.graphics.bgfx.BGFXTexture;
+import lime.graphics.bgfx.BGFXVertexLayout;
 import lime.graphics.bgfx.BGFXRendererType;
 import lime.graphics.bgfx.BGFXTextureFormat;
 import lime.graphics.bgfx.BGFXVertexBuffer;
@@ -106,6 +107,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private var __flushingFrame:Bool = false;
 	@:noCompletion private var __awaitForPresent:Bool = false;
 	@:noCompletion private var __copyProgram:Program3D;
+	@:noCompletion private var __fillProgram:Program3D;
+	@:noCompletion private var __fillLayout:BGFXVertexLayout;
 	@:noCompletion private var __copyVertexBuffer:BGFXVertexBuffer;
 	@:noCompletion private var __copyScale:Float32Array = new Float32Array(4);
 
@@ -147,6 +150,28 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		{
 			openfl_TextureCoordv = openfl_TextureCoord * openfl_CopyScale.xy;
 			gl_Position = vec4(openfl_Position.xy, 0.0, 1.0);
+		}
+	";
+
+	@:noCompletion private static inline var FILL_VERTEX_SOURCE:String = "
+		attribute vec4 openfl_Position;
+		attribute vec4 openfl_TextureCoord;
+
+		varying vec4 openfl_FillColor;
+
+		void main(void)
+		{
+			openfl_FillColor = openfl_TextureCoord;
+			gl_Position = vec4(openfl_Position.xy, 0.0, 1.0);
+		}
+	";
+
+	@:noCompletion private static inline var FILL_FRAGMENT_SOURCE:String = "
+		varying vec4 openfl_FillColor;
+
+		void main(void)
+		{
+			gl_FragColor = openfl_FillColor;
 		}
 	";
 
@@ -205,6 +230,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			// PCI vendor IDs, the mobile and virtual ones come from Vulkan and WebGPU
 			var vendors = [
 				0x0001 => "Software",
+				0x0005 => "Mesa",
 				0x1002 => "Advanced Micro Devices, Inc.",
 				0x1010 => "Imagination Technologies",
 				0x106b => "Apple",
@@ -1051,6 +1077,93 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		__submitProgramUniforms();
 
 		// What is drawn next has to come after the clear
+		__viewBusy = true;
+		__refreshView();
+	}
+
+	@:noCompletion public function __fillTexture(texture:TextureBase, fills:Array<Int>, position:Int):Void
+	{
+		var framebuffer = texture.__getFramebuffer(false, 0, 0);
+		if (framebuffer == null) return;
+
+		var width = texture.__width;
+		var height = texture.__height;
+		var view = __getFreeViewID();
+		bgfx.setViewMode(view, BGFXViewMode.SEQUENTIAL);
+		bgfx.setViewFrameBuffer(view, framebuffer);
+		bgfx.setViewRect(view, 0, 0, width, height);
+
+		// The first one covers everything
+		if (position == 0 && fills[0] == 0 && fills[1] == 0 && fills[2] >= width && fills[3] >= height)
+		{
+			var color:lime.math.ARGB = fills[4];
+			color.multiplyAlpha();
+			bgfx.setViewClear(view, bgfx.CLEAR_COLOR, (color.r << 24) | (color.g << 16) | (color.b << 8) | color.a, 1.0, 0);
+			position = 5;
+		}
+		else
+			bgfx.setViewClear(view, 0, 0, 1.0, 0);
+		bgfx.touch(view);
+
+		if (__fillProgram == null)
+		{
+			__fillProgram = createProgram(GLSL);
+			__fillProgram.uploadSources(FILL_VERTEX_SOURCE, FILL_FRAGMENT_SOURCE);
+		}
+
+		var count = Std.int((fills.length - position) / 5) * 6;
+
+		if (count > 0 && __fillProgram.__shaderProgram != null)
+		{
+			if (__fillLayout == null)
+			{
+				__fillLayout = bgfx.createVertexLayout();
+				__fillLayout.begin(bgfx.getRendererType());
+				__fillLayout.add(BGFXAttrib.POSITION, 3, BGFXAttribType.FLOAT);
+				__fillLayout.add(BGFXAttrib.TEXCOORD0, 4, BGFXAttribType.FLOAT);
+				__fillLayout.end();
+			}
+
+			var up = bgfx.getCaps().originBottomLeft ? 1.0 : -1.0;
+			var data = new Float32Array(count * 7);
+			var i = 0;
+
+			while (position < fills.length)
+			{
+				var left = fills[position] / width * 2 - 1;
+				var top = (fills[position + 1] / height * 2 - 1) * up;
+				var right = fills[position + 2] / width * 2 - 1;
+				var bottom = (fills[position + 3] / height * 2 - 1) * up;
+				var color:lime.math.ARGB = fills[position + 4];
+				var alpha = color.a / 0xFF;
+
+				for (corner in 0...6)
+				{
+					data[i] = (corner == 0 || corner == 2 || corner == 5) ? left : right;
+					data[i + 1] = (corner == 0 || corner == 1 || corner == 3) ? top : bottom;
+					data[i + 2] = 0;
+					data[i + 3] = color.r / 0xFF * alpha;
+					data[i + 4] = color.g / 0xFF * alpha;
+					data[i + 5] = color.b / 0xFF * alpha;
+					data[i + 6] = alpha;
+					i += 7;
+				}
+
+				position += 5;
+			}
+
+			var buffer = bgfx.createVertexBuffer(bgfx.copy(data), __fillLayout);
+			bgfx.setVertexBuffer(0, buffer);
+			bgfx.setState(bgfx.STATE_WRITE_RGB | bgfx.STATE_WRITE_A, 0);
+			bgfx.submit(view, __fillProgram.__shaderProgram, 0, bgfx.DISCARD_ALL);
+			bgfx.destroyVertexBuffer(buffer);
+		}
+
+		BGFXUniformCache.reset();
+		setTextures.resize(0);
+		__submitProgramUniforms();
+
+		// What is drawn next has to come after the fills
 		__viewBusy = true;
 		__refreshView();
 	}

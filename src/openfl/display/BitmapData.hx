@@ -1,5 +1,6 @@
 package openfl.display;
 
+import lime.math.Rectangle as LimeRectangle;
 import lime.app.Application;
 import lime.graphics.Image;
 import lime.graphics.ImageBuffer;
@@ -13,6 +14,8 @@ import lime.utils.UInt16Array;
 import lime.utils.UInt8Array;
 import openfl.Lib;
 import openfl.Vector;
+import openfl.display._internal.BitmapPaint;
+import openfl.display._internal.BitmapShaders;
 import openfl.display._internal.IBitmapDrawableType;
 import openfl.display._internal.PerlinNoise;
 import openfl.display3D.Context3D;
@@ -161,6 +164,13 @@ class BitmapData implements IBitmapDrawable
 		}
 		#end
 
+		if (__paint != null)
+		{
+			if (__paint.solid) __paintImage();
+			else
+				__flushPaint(__texture.__context);
+		}
+
 		if (__drawn && __image == null) __readPixels();
 		return __image;
 	}
@@ -235,8 +245,8 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private var __scrollRect:Rectangle;
 	// Set by draw(): the texture has the pixels, and the image is only read back from it when it is asked for
 	@:noCompletion private var __drawn:Bool = false;
-	// Made without pixels, so there is nothing to upload before it is drawn into
-	@:noCompletion private var __blank:Bool = false;
+	// What was filled, until the pixels or the texture are needed
+	@:noCompletion private var __paint:BitmapPaint;
 	@:noCompletion private var __texture:TextureBase;
 	@:noCompletion private var __textureContext:RenderContext;
 	@:noCompletion private var __textureHeight:Int;
@@ -259,6 +269,11 @@ class BitmapData implements IBitmapDrawable
 	@:noCompletion private var __worldTransform:Matrix;
 	@:noCompletion private var __asset:Bool;
 	@:noCompletion private var __renderer:Context3DRenderer;
+
+	@:noCompletion private static var __alphaCopyShader:AlphaCopyShader;
+	@:noCompletion private static var __channelShader:ChannelShader;
+	@:noCompletion private static var __colorTransformShader:ColorTransformShader;
+	@:noCompletion private static var __replaceColorShader:ReplaceColorShader;
 
 	/**
 		Creates a BitmapData object with a specified width and height. If you specify a value for
@@ -305,27 +320,7 @@ class BitmapData implements IBitmapDrawable
 				fillColor = (0xFF << 24) | (fillColor & 0xFFFFFF);
 			}
 
-			fillColor = (fillColor << 8) | ((fillColor >> 24) & 0xFF);
-
-			#if sys
-			var buffer = new ImageBuffer(new UInt8Array(width * height * 4), width, height);
-
-			buffer.format = BGRA32;
-			buffer.premultiplied = true;
-
-			__image = new Image(buffer, 0, 0, width, height);
-
-			if (fillColor != 0)
-			{
-				image.fillRect(image.rect, fillColor);
-			}
-			#else
-			__image = new Image(null, 0, 0, width, height, fillColor);
-			#end
-
-			image.transparent = transparent;
-
-			__blank = fillColor == 0;
+			__paint = BitmapPaint.fromColor(width, height, fillColor);
 			__isValid = true;
 			readable = true;
 			isRenderTarget = false;
@@ -419,11 +414,20 @@ class BitmapData implements IBitmapDrawable
 	{
 		var bitmapData:BitmapData;
 
-		var __gpuClone:TextureBase = ((!shareTexture || __drawn) && __isValid && __texture != null && __texture.__framebuffer != null) ? __cloneGPU() : null;
+		if (__paint != null && !__paint.solid) __flushPaint(__texture.__context);
+		if (__drawn && __image != null && __image.version > __textureVersion) getTexture(__texture.__context);
+
+		var __gpuClone:TextureBase = (__paint == null && (!shareTexture || __drawn) && __isValid && __texture != null && __texture.__framebuffer != null) ? __cloneGPU() : null;
 
 		if (!__isValid)
 		{
 			bitmapData = new BitmapData(width, height, transparent, 0);
+		}
+		else if (__paint != null)
+		{
+			bitmapData = new BitmapData(width, height, transparent, 0);
+			bitmapData.__paint = __paint.clone();
+			bitmapData.readable = readable;
 		}
 		else if (__gpuClone != null)
 		{
@@ -475,12 +479,42 @@ class BitmapData implements IBitmapDrawable
 	{
 		if (!readable) return;
 
+		if (__paint != null && __paint.solid && rect.equals(this.rect))
+		{
+			__paint = __paint.clone();
+			var fills = __paint.fills;
+			var i = 4;
+			while (i < fills.length)
+			{
+				var color:ARGB = fills[i];
+				color.set(Std.int(Math.max(0, Math.min(255, color.a * colorTransform.alphaMultiplier + colorTransform.alphaOffset))),
+					Std.int(Math.max(0, Math.min(255, color.r * colorTransform.redMultiplier + colorTransform.redOffset))),
+					Std.int(Math.max(0, Math.min(255, color.g * colorTransform.greenMultiplier + colorTransform.greenOffset))),
+					Std.int(Math.max(0, Math.min(255, color.b * colorTransform.blueMultiplier + colorTransform.blueOffset))));
+				fills[i] = __fillColor(color);
+				i += 5;
+			}
+			return;
+		}
+
 		if (__drawn)
 		{
-			var copy = clone(false);
-			fillRect(rect, 0);
-			draw(copy, null, colorTransform, null, rect);
-			copy.dispose();
+			var area = rect.intersection(this.rect);
+			if (__colorTransformShader == null) __colorTransformShader = new ColorTransformShader();
+			__colorTransformShader.uDest.value = [area.x, area.y, area.right, area.bottom];
+			__colorTransformShader.uMultiplier.value = [
+				colorTransform.redMultiplier,
+				colorTransform.greenMultiplier,
+				colorTransform.blueMultiplier,
+				transparent ? colorTransform.alphaMultiplier : 1
+			];
+			__colorTransformShader.uOffset.value = [
+				colorTransform.redOffset / 0xFF,
+				colorTransform.greenOffset / 0xFF,
+				colorTransform.blueOffset / 0xFF,
+				transparent ? colorTransform.alphaOffset / 0xFF : 0
+			];
+			__drawPass(Lib.current.stage.context3D, __colorTransformShader);
 			return;
 		}
 
@@ -658,7 +692,30 @@ class BitmapData implements IBitmapDrawable
 	public function copyChannel(sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point, sourceChannel:BitmapDataChannel,
 			destChannel:BitmapDataChannel):Void
 	{
-		if (!readable || sourceBitmapData == null || !sourceBitmapData.__canRead()) return;
+		if (!readable || sourceBitmapData == null) return;
+
+		var context = Lib.current.stage.context3D;
+
+		if ((__drawn || sourceBitmapData.__drawn) && context != null)
+		{
+			var from = __channelMask(sourceChannel), to = __channelMask(destChannel);
+			if (from == null || to == null || (destChannel == BitmapDataChannel.ALPHA && !transparent)) return;
+
+			var area = __copyArea(sourceBitmapData, sourceRect, destPoint);
+			if (area == null) return;
+
+			if (__channelShader == null) __channelShader = new ChannelShader();
+			__channelShader.uSource.input = sourceBitmapData == this ? clone(false) : sourceBitmapData;
+			__channelShader.uDest.value = area.dest;
+			__channelShader.uFrom.value = [area.x, area.y, sourceBitmapData.width, sourceBitmapData.height];
+			__channelShader.uSourceChannel.value = from;
+			__channelShader.uDestChannel.value = to;
+			__drawPass(context, __channelShader);
+			__channelShader.uSource.input = null;
+			return;
+		}
+
+		if (!sourceBitmapData.__canRead()) return;
 
 		var sourceChannel = switch (sourceChannel)
 		{
@@ -729,6 +786,44 @@ class BitmapData implements IBitmapDrawable
 
 		var context = Lib.current.stage.context3D;
 
+		if (alphaBitmapData == null && __paint != null && sourceBitmapData.__paint != null && sourceBitmapData.__paint.solid
+			&& sourceBitmapData != this && (!mergeAlpha || sourceBitmapData.__paint.isOpaque()))
+		{
+			var area = __copyArea(sourceBitmapData, sourceRect, destPoint);
+			if (area == null) return;
+
+			var fills = sourceBitmapData.__paint.fills;
+			var x = Std.int(area.dest[0] - area.x), y = Std.int(area.dest[1] - area.y);
+			var i = 0;
+			while (i < fills.length)
+			{
+				__addFill(Std.int(Math.max(fills[i] + x, area.dest[0])), Std.int(Math.max(fills[i + 1] + y, area.dest[1])),
+					Std.int(Math.min(fills[i + 2] + x, area.dest[2])), Std.int(Math.min(fills[i + 3] + y, area.dest[3])), fills[i + 4]);
+				i += 5;
+			}
+			return;
+		}
+
+		if (alphaBitmapData != null && (__drawn || sourceBitmapData.__drawn || alphaBitmapData.__drawn) && context != null)
+		{
+			var area = __copyArea(sourceBitmapData, sourceRect, destPoint, alphaBitmapData, alphaPoint);
+			if (area == null) return;
+
+			if (__alphaCopyShader == null) __alphaCopyShader = new AlphaCopyShader();
+			var copy = (sourceBitmapData == this || alphaBitmapData == this) ? clone(false) : null;
+			__alphaCopyShader.uSource.input = sourceBitmapData == this ? copy : sourceBitmapData;
+			__alphaCopyShader.uAlpha.input = alphaBitmapData == this ? copy : alphaBitmapData;
+			__alphaCopyShader.uDest.value = area.dest;
+			__alphaCopyShader.uFrom.value = [area.x, area.y, sourceBitmapData.width, sourceBitmapData.height];
+			__alphaCopyShader.uAlphaFrom.value = [area.alphaX, area.alphaY, alphaBitmapData.width, alphaBitmapData.height];
+			__alphaCopyShader.uMerge.value = [mergeAlpha ? 1.0 : 0.0];
+			__drawPass(context, __alphaCopyShader);
+			__alphaCopyShader.uSource.input = null;
+			__alphaCopyShader.uAlpha.input = null;
+			if (copy != null) copy.dispose();
+			return;
+		}
+
 		if ((__drawn || sourceBitmapData.__drawn) && alphaBitmapData == null && context != null)
 		{
 			var copied = sourceRect.intersection(sourceBitmapData.rect);
@@ -790,6 +885,7 @@ class BitmapData implements IBitmapDrawable
 		readable = false;
 
 		__drawn = false;
+		__paint = null;
 
 		__vertexBuffer = null;
 
@@ -985,6 +1081,8 @@ class BitmapData implements IBitmapDrawable
 			if (colorTransform != null)
 			{
 				_colorTransform.__combine(colorTransform);
+				// The shader leaves the alpha to the one of the object
+				if (colorTransform.alphaMultiplier != 0) _colorTransform.alphaOffset /= colorTransform.alphaMultiplier;
 			}
 
 			if (__renderer == null)
@@ -1001,7 +1099,7 @@ class BitmapData implements IBitmapDrawable
 			__renderer.__overrideBlendMode = blendMode;
 
 			__renderer.__worldTransform = transform;
-			__renderer.__worldAlpha = 1 / source.__worldAlpha;
+			__renderer.__worldAlpha = 1 / source.__worldAlpha * (colorTransform != null ? colorTransform.alphaMultiplier : 1);
 			__renderer.__worldColorTransform = _colorTransform;
 			__renderer.__drawColorTransform = _colorTransform;
 
@@ -2129,6 +2227,17 @@ class BitmapData implements IBitmapDrawable
 		if (png != null) this.image;
 		#end
 
+		if (__paint != null)
+		{
+			// A frame buffer is not worth it for a few pixels
+			if (__texture == null && !isRenderTarget && width * height <= 256) __paintImage();
+			else
+			{
+				__flushPaint(context);
+				return __texture;
+			}
+		}
+
 		if (__texture == null || __textureContext != context.__context)
 		{
 			__textureContext = context.__context;
@@ -2838,6 +2947,12 @@ class BitmapData implements IBitmapDrawable
 	{
 		if (!readable) return;
 
+		if (__paint != null || (__drawn && __image == null))
+		{
+			__addFill(x, y, x + 1, y + 1, __fillColor(color));
+			return;
+		}
+
 		image.setPixel32(x, y, color, ARGB32);
 	}
 
@@ -2996,35 +3111,215 @@ class BitmapData implements IBitmapDrawable
 	// Moves the pixels to a texture that can be drawn into
 	@:noCompletion private function __prepareDraw(context:Context3D):Void
 	{
-		if (!__drawn || (__image != null && __image.version > __textureVersion))
+		if (__paint != null)
 		{
-			if (__blank && __image != null && __image.version == 0 && __texture == null)
-			{
-				__texture = context.createRectangleTexture(width, height, BGRA, true);
-				__texture.__getFramebuffer(false, 0, 0);
-				__textureContext = context.__context;
-			}
-			else
-			{
-				getTexture(context);
+			__flushPaint(context);
+			__paint = null;
+		}
+		else if (!__drawn || (__image != null && __image.version > __textureVersion))
+		{
+			getTexture(context);
 
-				if (__texture.__framebuffer == null)
-				{
-					var copy = __cloneGPU(BGRA);
-					if (copy == null) return;
-					__texture.dispose();
-					__texture = copy;
-				}
+			if (__texture.__framebuffer == null)
+			{
+				var copy = __cloneGPU(BGRA);
+				if (copy == null) return;
+				__texture.dispose();
+				__texture = copy;
 			}
 		}
 
 		__drawn = true;
-		__blank = false;
 		__image = null;
 		#if emscripten
 		__webPng = null;
 		#end
 	}
+
+	@:noCompletion private inline function __fillColor(color:Int):Int
+	{
+		return !transparent ? color | 0xFF000000 : (color & 0xFF000000 == 0 ? 0 : color);
+	}
+
+	@:noCompletion private function __addFill(left:Int, top:Int, right:Int, bottom:Int, color:Int):Void
+	{
+		if (left < 0) left = 0;
+		if (top < 0) top = 0;
+		if (right > width) right = width;
+		if (bottom > height) bottom = height;
+		if (left >= right || top >= bottom) return;
+
+		if (left == 0 && top == 0 && right == width && bottom == height)
+		{
+			__paint = BitmapPaint.fromColor(width, height, color);
+			__drawn = false;
+			__image = null;
+			return;
+		}
+
+		__image = null;
+		if (__paint == null) __paint = new BitmapPaint(false);
+		__paint.add(left, top, right, bottom, color);
+
+		if (__paint.full)
+		{
+			if (__paint.solid) __paintImage();
+			else
+				__flushPaint(__texture.__context);
+		}
+	}
+
+	// Fills the pixels instead of the texture
+	@:noCompletion private function __paintImage():Void
+	{
+		var fills = __paint.fills;
+		var buffer = new ImageBuffer(new UInt8Array(width * height * 4), width, height);
+		buffer.format = BGRA32;
+		buffer.premultiplied = true;
+
+		__image = new Image(buffer, 0, 0, width, height);
+		__image.transparent = transparent;
+
+		var rect = new LimeRectangle();
+		var i = 0;
+		while (i < fills.length)
+		{
+			if (i > 0 || fills[4] != 0)
+			{
+				rect.setTo(fills[i], fills[i + 1], fills[i + 2] - fills[i], fills[i + 3] - fills[i + 1]);
+				__image.fillRect(rect, fills[i + 4], ARGB32);
+			}
+			i += 5;
+		}
+
+		if (__texture != null)
+		{
+			__drawn = true;
+			__textureVersion = __paint.position == fills.length ? __image.version : -1;
+		}
+		__paint = null;
+	}
+
+	// Brings the texture up to date with what was filled
+	@:noCompletion private function __flushPaint(context:Context3D):Void
+	{
+		if (__texture == null)
+		{
+			__texture = context.createRectangleTexture(width, height, BGRA, true);
+			__texture.__getFramebuffer(false, 0, 0);
+			__textureContext = context.__context;
+			// New ones are transparent
+			if (__paint.fills[4] == 0) __paint.position = 5;
+		}
+
+		if (__paint.position < __paint.fills.length)
+		{
+			context.__fillTexture(__texture, __paint.fills, __paint.position);
+			__paint.position = __paint.fills.length;
+		}
+
+		if (!__paint.solid) __paint = null;
+	}
+
+	/**
+		Keeps the pixels on the GPU from here on, for what is drawn or copied into this bitmap often but not read.
+	**/
+	@:noCompletion public function __moveToGPU():Void
+	{
+		var context = Lib.current.stage.context3D;
+		if (readable && context != null) __prepareDraw(context);
+	}
+
+	/**
+		Replaces every pixel of a color inside of a rectangle, on the GPU.
+	**/
+	@:noCompletion public function __replaceColor(rect:Rectangle, color:Int, newColor:Int):Void
+	{
+		var context = Lib.current.stage.context3D;
+		if (!readable || context == null) return;
+
+		var area = rect.intersection(this.rect);
+		if (__replaceColorShader == null) __replaceColorShader = new ReplaceColorShader();
+		__replaceColorShader.uDest.value = [area.x, area.y, area.right, area.bottom];
+		__replaceColorShader.uColor.value = __premultiplied(__fillColor(color));
+		__replaceColorShader.uNewColor.value = __premultiplied(__fillColor(newColor));
+		__drawPass(context, __replaceColorShader);
+	}
+
+	@:noCompletion private static function __premultiplied(color:Int):Array<Float>
+	{
+		var color:ARGB = color;
+		var alpha = color.a / 0xFF;
+		return [color.r / 0xFF * alpha, color.g / 0xFF * alpha, color.b / 0xFF * alpha, alpha];
+	}
+
+	@:noCompletion private static function __channelMask(channel:BitmapDataChannel):Array<Float>
+	{
+		return switch (channel)
+		{
+			case RED: [1, 0, 0, 0];
+			case GREEN: [0, 1, 0, 0];
+			case BLUE: [0, 0, 1, 0];
+			case ALPHA: [0, 0, 0, 1];
+			default: null;
+		}
+	}
+
+	// Where a copy lands inside of this bitmap, and where in the others that starts. Null when nothing is copied.
+	@:noCompletion private function __copyArea(source:BitmapData, sourceRect:Rectangle, destPoint:Point, alpha:BitmapData = null,
+			alphaPoint:Point = null):{dest:Array<Float>, x:Float, y:Float, alphaX:Float, alphaY:Float}
+	{
+		var x = Math.fceil(sourceRect.x), y = Math.fceil(sourceRect.y);
+		// Counted from the source rectangle, as Lime does
+		var alphaX = x + (alphaPoint != null ? Math.ffloor(alphaPoint.x) : 0.0);
+		var alphaY = y + (alphaPoint != null ? Math.ffloor(alphaPoint.y) : 0.0);
+		var destX = Math.ffloor(destPoint.x), destY = Math.ffloor(destPoint.y);
+		var left = Math.max(Math.max(-x, -destX), 0), top = Math.max(Math.max(-y, -destY), 0);
+		if (alpha != null)
+		{
+			left = Math.max(left, -alphaX);
+			top = Math.max(top, -alphaY);
+		}
+
+		var right = Math.min(Math.ffloor(sourceRect.width), Math.min(source.width - x, width - destX));
+		var bottom = Math.min(Math.ffloor(sourceRect.height), Math.min(source.height - y, height - destY));
+		if (alpha != null)
+		{
+			right = Math.min(right, alpha.width - alphaX);
+			bottom = Math.min(bottom, alpha.height - alphaY);
+		}
+		if (left >= right || top >= bottom) return null;
+
+		return {
+			dest: [destX + left, destY + top, destX + right, destY + bottom],
+			x: x + left,
+			y: y + top,
+			alphaX: alphaX + left,
+			alphaY: alphaY + top
+		};
+	}
+
+	// Draws this bitmap through a shader into a new texture, which takes the place of its own
+	@:noCompletion private function __drawPass(context:Context3D, shader:Shader):Void
+	{
+		__prepareDraw(context);
+
+		var result = new BitmapData(width, height, true, 0);
+		result.__prepareDraw(context);
+
+		var renderer = new Context3DRenderer(context, result);
+		renderer.__worldTransform = new Matrix();
+		renderer.__setBlendMode(NORMAL);
+		renderer.__setRenderTarget(result);
+		renderer.__renderFilterPass(this, shader, false);
+		renderer.__setBlendMode(NORMAL);
+
+		var texture = __texture;
+		__texture = result.__texture;
+		result.__texture = texture;
+		result.__disposeDrawn();
+	}
+
 
 	// The pixels as the GPU has them. WebGPU can't be waited for in a browser, so there they stay where they are.
 	@:noCompletion private function __readPixels():Void
@@ -3098,7 +3393,20 @@ class BitmapData implements IBitmapDrawable
 			color = 0;
 		}
 
-		if (allowFramebuffer && __texture != null && __texture.__framebuffer != null && Lib.current.stage.__renderer.__isHardware())
+		if (readable && (__paint != null || __drawn))
+		{
+			var x = Math.ceil(rect.x), y = Math.ceil(rect.y);
+			var right = x + Math.floor(rect.width), bottom = y + Math.floor(rect.height);
+
+			// Pixels that were read are filled where they are, unless all of them go
+			if (__paint != null || __image == null || (x <= 0 && y <= 0 && right >= width && bottom >= height))
+			{
+				__addFill(x, y, right, bottom, __fillColor(color));
+				return;
+			}
+		}
+
+		if (allowFramebuffer && !__drawn && __texture != null && __texture.__framebuffer != null && Lib.current.stage.__renderer.__isHardware())
 		{
 			var renderer:Context3DRenderer = cast Lib.current.stage.__renderer;
 			var context = renderer.__context3D;
@@ -3111,7 +3419,6 @@ class BitmapData implements IBitmapDrawable
 			var cacheRTTSurfaceSelector = context.__state.renderToTextureSurfaceSelector;
 
 			context.setRenderToTexture(__texture);
-			if (__drawn) __image = null;
 
 			if (useScissor)
 			{

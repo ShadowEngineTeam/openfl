@@ -1390,6 +1390,14 @@ class Context3D extends EventDispatcher
 		cast(__backend, openfl.display3D.backends.bgfx.BGFXContext3D).__clearRenderTarget(framebuffer, width, height);
 	}
 
+	// Fills rectangles of a texture: left, top, right, bottom and ARGB color of each from `position` on
+	@:noCompletion public function __fillTexture(texture:TextureBase, fills:Array<Int>, position:Int):Void
+	{
+		if (__bgfx == null || __backend == null) return;
+
+		cast(__backend, openfl.display3D.backends.bgfx.BGFXContext3D).__fillTexture(texture, fills, position);
+	}
+
 	@:noCompletion public function __queueTextureDestroy(size:Int):Void
 	{
 		if (__bgfx == null || __backend == null) return;
