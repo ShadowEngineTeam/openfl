@@ -779,8 +779,6 @@ class TextEngine
 		var rightMargin = 0;
 		var firstLineOfParagraph = true;
 
-		// var tabStops = null; // TODO: maybe there's a better init value (not sure what this actually is)
-
 		var layoutGroup:TextLayoutGroup = null, positions = null;
 		var widthValue = 0.0, heightValue = 0, maxHeightValue = 0;
 		var previousSpaceIndex = -2; // -1 equals not found, -2 saves extra comparison in `breakIndex == previousSpaceIndex`
@@ -1140,7 +1138,7 @@ class TextEngine
 			++lineIndex;
 			offsetX = 0;
 
-			firstLineOfParagraph = false; // TODO: need to thoroughly test this
+			firstLineOfParagraph = false;
 		}
 
 		inline function breakLongWords(endIndex:Int):Void
@@ -1561,7 +1559,7 @@ class TextEngine
 			layoutGroup.descent = descent;
 			layoutGroup.leading = leading;
 			layoutGroup.lineIndex = lineIndex;
-			layoutGroup.offsetX = getBaseX(); // TODO: double check it doesn't default to GUTTER or something
+			layoutGroup.offsetX = getBaseX();
 			layoutGroup.offsetY = offsetY + GUTTER;
 			layoutGroup.width = 0;
 			layoutGroup.height = heightValue;
@@ -1600,7 +1598,7 @@ class TextEngine
 	{
 		var lineIndex = -1;
 		var offsetX = 0.0;
-		var totalWidth = this.width - 4; // TODO: do margins and stuff affect this?
+		var totalWidth = this.width - 4;
 		var group:TextLayoutGroup;
 		var lineLength:Int;
 		var lineMeasurementsDirty = false;

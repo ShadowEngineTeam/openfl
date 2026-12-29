@@ -890,8 +890,6 @@ class Event
 
 	@:noCompletion private function __formatToString(className:String, parameters:Array<String>):String
 	{
-		// TODO: Make this a macro function, and handle at compile-time, with rest parameters?
-
 		var output = '[$className';
 		var arg:Dynamic = null;
 

@@ -131,8 +131,6 @@ class Context3DGraphics
 			var dataPerVertex = vertLength + 2;
 			var vertexOffset = hasUVTData ? vertexBufferPositionUVT : vertexBufferPosition;
 
-			// TODO: Use index buffer for indexed render
-
 			// if (hasIndices) resizeIndexBuffer (graphics, false, triangleIndexBufferPosition + length);
 			resizeVertexBuffer(graphics, hasUVTData, vertexOffset + (length * dataPerVertex));
 
@@ -521,8 +519,6 @@ class Context3DGraphics
 			}
 		}
 
-		// TODO: Should we use static data specific to Context3DGraphics instead of each Graphics instance?
-
 		if (quadBufferPosition > 0)
 		{
 			graphics.__quadBuffer.flushVertexBufferData();
@@ -855,20 +851,6 @@ class Context3DGraphics
 		// Do not reuse the NanoVG bitmap when the GPU tessellator can render this shape.
 		if (!isCompatible(graphics))
 		{
-			// if (graphics.__quadBuffer != null || graphics.__triangleIndexBuffer != null) {
-
-			// TODO: Should this be kept?
-
-			// graphics.__quadBuffer = null;
-			// graphics.__triangleIndexBuffer = null;
-			// graphics.__triangleIndexBufferData = null;
-			// graphics.__vertexBuffer = null;
-			// graphics.__vertexBufferData = null;
-			// graphics.__vertexBufferDataUVT = null;
-			// graphics.__vertexBufferUVT = null;
-
-			// }
-
 			#if (openfl_disable_hdpi || openfl_disable_hdpi_graphics)
 			var worldTransform = Matrix.__identity;
 			#else

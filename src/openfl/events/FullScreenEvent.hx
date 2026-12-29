@@ -73,8 +73,6 @@ class FullScreenEvent extends ActivityEvent
 	**/
 	public function new(type:String, bubbles:Bool = false, cancelable:Bool = false, fullScreen:Bool = false, interactive:Bool = false)
 	{
-		// TODO: What is the "activating" value supposed to be?
-
 		super(type, bubbles, cancelable);
 
 		this.fullScreen = fullScreen;

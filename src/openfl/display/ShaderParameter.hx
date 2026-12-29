@@ -9,7 +9,8 @@ import lime.graphics.bgfx.BGFXUniformType;
 import openfl.display3D.Program3D.BGFXUniformData;
 
 /**
-	TODO: Document GLSL Shaders
+	In OpenFL this is a uniform or attribute of a GLSL program that is not a sampler. What follows is about Pixel Bender in
+	Flash, which works alike.
 
 	A ShaderParameter instance represents a single input parameter of a shader
 	kernel. A kernel can be defined to accept zero, one, or more parameters

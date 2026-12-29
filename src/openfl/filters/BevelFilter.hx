@@ -1,6 +1,5 @@
 package openfl.filters;
 
-import haxe.Timer;
 import openfl.display.BitmapData;
 import openfl.display.DisplayObjectRenderer;
 import openfl.display.Shader;
@@ -8,7 +7,6 @@ import openfl.display.ShaderInput;
 import openfl.geom.Point;
 import openfl.geom.Rectangle;
 import openfl.filters.BitmapFilterType;
-import lime._internal.graphics.ImageDataUtil;
 
 /**
 	@see `openfl.display.DisplayObject.filters`
@@ -88,18 +86,6 @@ import lime._internal.graphics.ImageDataUtil;
 	{
 		return new BevelFilter(__distance, __angle, __highlightColor, __highlightAlpha, __shadowColor, __shadowAlpha, __blurX, __blurY, __strength, __quality,
 			__type, __knockout);
-	}
-
-	@:noCompletion private override function __applyFilter(bitmapData:BitmapData, sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point):BitmapData
-	{
-		var time = Timer.stamp();
-		var finalImage = ImageDataUtil.gaussianBlur(bitmapData.image, sourceBitmapData.image, sourceRect.__toLimeRectangle(), destPoint.__toLimeVector2(),
-			__blurX, __blurY, __quality);
-		var elapsed = Timer.stamp() - time;
-		// trace("blurX: " + __blurX + " blurY: " + __blurY + " quality: " + __quality + " elapsed: " + elapsed * 1000 + "ms");
-		if (finalImage == bitmapData.image) return bitmapData;
-
-		return sourceBitmapData;
 	}
 
 	@:noCompletion private override function __initShader(renderer:DisplayObjectRenderer, pass:Int, sourceBitmapData:BitmapData):Shader

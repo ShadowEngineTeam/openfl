@@ -1603,8 +1603,6 @@ abstract ByteArray(ByteArrayData) from ByteArrayData to ByteArrayData
 	@:noCompletion private inline function __setData(bytes:Bytes):Void
 	{
 		#if eval
-		// TODO: Not quite correct, but this will probably
-		// not be called while in a macro
 		var count:Int = bytes.length < __length ? bytes.length : __length;
 		for (i in 0...count)
 			set(i, bytes.get(i));

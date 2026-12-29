@@ -79,14 +79,11 @@ interface IContext3D
 	private function __flush():Void;
 	private function __flushProgram():Void;
 	private function __flushTextures():Void;
-	private function __flushFramebuffer():Void;
 	private function __flushViewport():Void;
 	private function __drawTriangles(firstIndex:Int = 0, count:Int):Void;
 	private function __renderStage3D(stage3D:Stage3D):Void;
 	private function __dispose():Void;
-	private function __setGLBlend(enable:Bool):Void;
 	private function __setGLBlendEquation(value:Int):Void;
-	private function __setGLScissorTest(enable:Bool):Void;
 	private function __copyRenderTarget(target:TextureBase, width:Int, height:Int):Bool;
 	private function __copyBackBuffer(target:TextureBase, width:Int, height:Int):Bool;
 }

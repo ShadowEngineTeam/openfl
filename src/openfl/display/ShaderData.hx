@@ -3,7 +3,9 @@ package openfl.display;
 import openfl.utils.ByteArray;
 
 /**
-	// TODO: Document GLSL Shaders
+	In OpenFL this is the uniforms and attributes of a GLSL program. What follows is about Pixel Bender in
+	Flash, which works alike.
+
 	A ShaderData object contains properties representing any parameters and
 	inputs for a shader kernel, as well as properties containing any metadata
 	specified for the shader.

@@ -3,22 +3,18 @@ package openfl.display._internal;
 import lime.utils.Float32Array;
 import lime.utils.UInt16Array;
 import openfl.display3D.Context3D;
-import openfl.display3D.IndexBuffer3D;
 import openfl.display3D.VertexBuffer3D;
 
 @SuppressWarnings("checkstyle:FieldDocComment")
 class Context3DBuffer
 {
 	@:noCompletion static inline var MAX_INDEX_BUFFER_LENGTH:Int = 0xFFFF;
-	@:noCompletion private static inline var MAX_QUADS_PER_INDEX_BUFFER:Int = 0x2AAA;
 	@:noCompletion private static inline var MAX_QUAD_INDEX_BUFFER_LENGTH:Int = 0xFFFC;
 
 	public var dataPerVertex:Int;
 	public var elementCount:Int;
 	public var elementType:Context3DElementType;
 	public var indexBufferData:Array<UInt16Array>;
-	public var indexBuffers:Array<IndexBuffer3D>;
-	public var indexCount:Int;
 	public var vertexBuffer:VertexBuffer3D;
 	public var vertexBufferData:Float32Array;
 	public var vertexCount:Int;
@@ -31,45 +27,9 @@ class Context3DBuffer
 		this.elementType = elementType;
 		this.dataPerVertex = dataPerVertex;
 
-		indexCount = 0;
 		vertexCount = 0;
 
 		resize(elementCount);
-	}
-
-	public function drawElements(start:Int, length:Int = -1):Void
-	{
-		if (indexCount == 0 || vertexCount == 0) return;
-
-		switch (elementType)
-		{
-			case QUADS:
-				if (length == -1) length = (elementCount * 2);
-
-				if (start < MAX_QUADS_PER_INDEX_BUFFER && length - start < MAX_QUADS_PER_INDEX_BUFFER)
-				{
-					context3D.drawTriangles(indexBuffers[0], start, length * 2);
-				}
-				else
-				{
-					var end = start + length;
-
-					while (start < end)
-					{
-						var arrayBufferIndex = Math.floor(start / MAX_QUADS_PER_INDEX_BUFFER);
-
-						length = Std.int(Math.min(end - start, MAX_QUADS_PER_INDEX_BUFFER));
-						if (length <= 0) break;
-
-						// TODO: Need to advance all vertex buffer bindings past start of 0xFFFF
-
-						context3D.drawTriangles(indexBuffers[arrayBufferIndex], (start - (arrayBufferIndex * MAX_QUADS_PER_INDEX_BUFFER)) * 3, length * 2);
-						start += length;
-					}
-				}
-
-			default:
-		}
 	}
 
 	public function flushVertexBufferData():Void
@@ -117,11 +77,7 @@ class Context3DBuffer
 			case QUADS:
 				numVertices = elementCount * 4;
 
-			case TRIANGLES:
-				numVertices = elementCount * 3;
-
-			case TRIANGLE_INDICES:
-				// TODO: Different index/triangle buffer lengths
+			case TRIANGLES, TRIANGLE_INDICES:
 				numVertices = elementCount * 3;
 
 			default:

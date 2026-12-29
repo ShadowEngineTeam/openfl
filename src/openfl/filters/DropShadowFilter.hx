@@ -1,6 +1,5 @@
 package openfl.filters;
 
-import lime._internal.graphics.ImageDataUtil;
 import openfl.display.BitmapData;
 import openfl.display.DisplayObjectRenderer;
 import openfl.display.Shader;
@@ -231,25 +230,6 @@ import openfl.geom.Rectangle;
 		return new DropShadowFilter(__distance, __angle, __color, __alpha, __blurX, __blurY, __strength, __quality, __inner, __knockout, __hideObject);
 	}
 
-	@:noCompletion private override function __applyFilter(bitmapData:BitmapData, sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point):BitmapData
-	{
-		// TODO: Support knockout, inner
-
-		var r = (__color >> 16) & 0xFF;
-		var g = (__color >> 8) & 0xFF;
-		var b = __color & 0xFF;
-
-		var point = new Point(destPoint.x + __offsetX, destPoint.y + __offsetY);
-
-		var finalImage = ImageDataUtil.gaussianBlur(bitmapData.image, sourceBitmapData.image, sourceRect.__toLimeRectangle(), point.__toLimeVector2(),
-			__blurX, __blurY, __quality, __strength);
-		finalImage.colorTransform(finalImage.rect, new ColorTransform(0, 0, 0, __alpha, r, g, b, 0).__toLimeColorMatrix());
-
-		if (finalImage == bitmapData.image) return bitmapData;
-
-		return sourceBitmapData;
-	}
-
 	@:noCompletion private override function __initShader(renderer:DisplayObjectRenderer, pass:Int, sourceBitmapData:BitmapData):Shader
 	{
 		#if !macro
@@ -456,8 +436,13 @@ import openfl.geom.Rectangle;
 
 	@:noCompletion private function set_inner(value:Bool):Bool
 	{
-		if (value != __inner) __renderDirty = true;
-		return __inner = value;
+		if (value != __inner)
+		{
+			__inner = value;
+			__renderDirty = true;
+			__calculateNumShaderPasses();
+		}
+		return value;
 	}
 
 	@:noCompletion private function get_knockout():Bool

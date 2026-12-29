@@ -34,6 +34,7 @@ import openfl.display3D.textures.TextureBase;
 import openfl.errors.Error;
 import openfl.errors.IllegalOperationError;
 import openfl.events.EventDispatcher;
+import openfl.geom.Matrix;
 import openfl.geom.Matrix3D;
 import openfl.geom.Point;
 import openfl.geom.Rectangle;
@@ -93,7 +94,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	@:noCompletion private var __backBufferWantsBestResolutionOnBrowserZoom:Bool;
 	@:noCompletion private var __renderStage3DProgram:Program3D;
 	@:noCompletion private var __frontBufferTexture:RectangleTexture;
-	@:noCompletion private var __positionScale:Float32Array; // TODO: Better approach?
+	@:noCompletion private var __positionScale:Float32Array;
 	@:noCompletion private var __quadIndexBufferCount:Int;
 	@:noCompletion private var __stage3D:Stage3D;
 	@:noCompletion private var __presentProgram:Program3D;
@@ -201,16 +202,25 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 		if (__driverInfo == null)
 		{
-			// Placeholder
+			// PCI vendor IDs, the mobile and virtual ones come from Vulkan and WebGPU
 			var vendors = [
-				0x0000 => "None.",
-				0x0001 => "Software.",
+				0x0001 => "Software",
 				0x1002 => "Advanced Micro Devices, Inc.",
-				0x106b => "Apple (R)",
-				0x8086 => "Intel (R).",
-				0x10de => "NVidia (R)",
-				0x1414 => "Microsoft (R)",
-				0x13b5 => "ARM (R)."
+				0x1010 => "Imagination Technologies",
+				0x106b => "Apple",
+				0x10de => "NVIDIA",
+				0x13b5 => "ARM",
+				0x1414 => "Microsoft",
+				0x144d => "Samsung",
+				0x14e4 => "Broadcom",
+				0x15ad => "VMware",
+				0x19e5 => "Huawei",
+				0x1ae0 => "Google",
+				0x1af4 => "Red Hat (virtio)",
+				0x1d17 => "Zhaoxin",
+				0x1ed5 => "Moore Threads",
+				0x5143 => "Qualcomm",
+				0x8086 => "Intel"
 			];
 			var caps = bgfx.getCaps();
 			var renderer = bgfx.getRendererName(caps.rendererType);
@@ -220,14 +230,15 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			var hasDevice = (device != null && device != "");
 			var hasVendor = (caps.vendorId != 0);
 
-			var vendor = "hidden by browser";
+			var unknown = #if emscripten "hidden by browser" #else "unknown" #end;
+			var vendor = unknown;
 
 			if (hasVendor)
 			{
 				vendor = vendors.exists(caps.vendorId) ? vendors[caps.vendorId] : "0x" + StringTools.hex(caps.vendorId, 4);
 			}
 
-			if (!hasDevice) device = "hidden by browser";
+			if (!hasDevice) device = unknown;
 
 			__driverInfo = "BGFX Renderer Vendor=" + vendor + " Device=" + device + " Backend Renderer=" + renderer;
 		}
@@ -558,53 +569,17 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 	public function drawToBitmapData(destination:BitmapData, srcRect:Rectangle = null, destPoint:Point = null):Void
 	{
-		// don wanna do ts :(((((
-		// TODO: doesn't seem to be used so it's low priority.
-		// if (destination == null) return;
+		if (destination == null || __backBufferTexture == null) return;
 
-		// var sourceRect = srcRect != null ? srcRect.__toLimeRectangle() : new LimeRectangle(0, 0, backBufferWidth, backBufferHeight);
-		// var destVector = destPoint != null ? destPoint.__toLimeVector2() : new Vector2();
+		final width = __scaledBackBufferWidth;
+		final height = __scaledBackBufferHeight;
+		final rect = srcRect != null ? srcRect : new Rectangle(0, 0, width, height);
+		final x = destPoint != null ? destPoint.x : 0;
+		final y = destPoint != null ? destPoint.y : 0;
 
-		// if (__stage.context3D == this)
-		// {
-		// 	if (__stage.window != null)
-		// 	{
-		// 		if (__stage3D != null)
-		// 		{
-		// 			destVector.setTo(Std.int(-__stage3D.x), Std.int(-__stage3D.y));
-		// 		}
-
-		// 		var image = __stage.window.readPixels();
-		// 		destination.image.copyPixels(image, sourceRect, destVector);
-		// 	}
-		// }
-		// else if (__backBufferTexture != null)
-		// {
-		// 	#if openfl_bgfx_experimental_blitting
-		// 	// TODO blit the back buffer into a new texture instead of copying it to an image buffer
-		// 	// Instead of copying it to an image buffer
-		// 	#else
-		// 	#end
-		// 	var cacheRenderToTexture = __state.renderToTexture;
-		// 	setRenderToBackBuffer();
-
-		// 	// __flushFramebuffer();
-		// 	// __flushViewport();
-
-		// 	// TODO: Read less pixels if srcRect is smaller
-
-		// 	var data = new UInt8Array(backBufferWidth * backBufferHeight * 4);
-		// 	gl.readPixels(0, 0, backBufferWidth, backBufferHeight, __backBufferTexture.__format, gl.UNSIGNED_BYTE, data);
-
-		// 	var image = new Image(new ImageBuffer(data, backBufferWidth, backBufferHeight, 32, BGRA32));
-		// 	destination.image.copyPixels(image, sourceRect, destVector);
-
-		// 	if (cacheRenderToTexture != null)
-		// 	{
-		// 		setRenderToTexture(cacheRenderToTexture, __state.renderToTextureDepthStencil, __state.renderToTextureAntiAlias,
-		// 			__state.renderToTextureSurfaceSelector);
-		// 	}
-		// }
+		// The back buffer is the way up the screen is, a bitmap is the other way where the origin is at the bottom left
+		final matrix = bgfx.getCaps().originBottomLeft ? new Matrix(1, 0, 0, -1, x - rect.x, y - rect.y + height) : new Matrix(1, 0, 0, 1, x - rect.x, y - rect.y);
+		destination.draw(BitmapData.fromTexture(__backBufferTexture), matrix, null, null, new Rectangle(x, y, rect.width, rect.height));
 	}
 
 	public function drawTriangles(indexBuffer:IndexBuffer3D, firstIndex:Int = 0, numTriangles:Int = -1):Void
@@ -750,7 +725,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			if (!parent.__cleared)
 			{
 				// Make sure texture is initialized
-				// TODO: Throw error if error reporting is enabled?
 				clear(0, 0, 0, 0, 1, 0, Context3DClearMask.COLOR);
 			}
 
@@ -834,7 +808,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		if (parent.__state.program != program) setTextures.resize(0);
 
 		parent.__state.program = program;
-		parent.__state.shader = null; // TODO: Merge this logic
+		parent.__state.shader = null;
 
 		if (program != null)
 		{
@@ -857,35 +831,29 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 	{
 		if (numRegisters == 0 || parent.__state.program == null) return;
 
-		if (parent.__state.program != null && parent.__state.program.__format == GLSL)
+		// A GLSL program has uniforms instead
+		if (parent.__state.program.__format == GLSL) return;
+
+		if (numRegisters == -1)
 		{
-			// TODO
+			numRegisters = ((data.length >> 2) - byteArrayOffset);
 		}
-		else
+
+		var isVertex = (programType == VERTEX);
+		var dest = isVertex ? parent.__vertexConstants : parent.__fragmentConstants;
+
+		var floatData = Float32Array.fromBytes(data, 0);
+		var outOffset = firstRegister * 4;
+		var inOffset = Std.int(byteArrayOffset / 4);
+
+		for (i in 0...(numRegisters * 4))
 		{
-			// TODO: Cleanup?
+			dest[outOffset + i] = floatData[inOffset + i];
+		}
 
-			if (numRegisters == -1)
-			{
-				numRegisters = ((data.length >> 2) - byteArrayOffset);
-			}
-
-			var isVertex = (programType == VERTEX);
-			var dest = isVertex ? parent.__vertexConstants : parent.__fragmentConstants;
-
-			var floatData = Float32Array.fromBytes(data, 0);
-			var outOffset = firstRegister * 4;
-			var inOffset = Std.int(byteArrayOffset / 4);
-
-			for (i in 0...(numRegisters * 4))
-			{
-				dest[outOffset + i] = floatData[inOffset + i];
-			}
-
-			if (parent.__state.program != null)
-			{
-				parent.__state.program.__markDirty(isVertex, firstRegister, numRegisters);
-			}
+		if (parent.__state.program != null)
+		{
+			parent.__state.program.__markDirty(isVertex, firstRegister, numRegisters);
 		}
 	}
 
@@ -1174,25 +1142,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 		if (target == null) return new Point(__scaledBackBufferWidth, __scaledBackBufferHeight);
 
-		if ((target is Texture))
-		{
-			var texture2D:Texture = cast target;
-			return new Point(texture2D.__width, texture2D.__height);
-		}
-
-		if ((target is RectangleTexture))
-		{
-			var rectTexture:RectangleTexture = cast target;
-			return new Point(rectTexture.__width, rectTexture.__height);
-		}
-
-		if ((target is CubeTexture))
-		{
-			var cubeTexture:CubeTexture = cast target;
-			return new Point(cubeTexture.__size, cubeTexture.__size);
-		}
-
-		return new Point(__scaledBackBufferWidth, __scaledBackBufferHeight);
+		return new Point(target.__width, target.__height);
 	}
 
 	public function setRenderToBackBuffer():Void
@@ -1578,36 +1528,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		__flushTextures();
 	}
 
-	@:noCompletion private function __flushGLBlend():Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
-	@:noCompletion private inline function __flushGLColor():Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
-	@:noCompletion private function __flushGLCulling():Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
-	@:noCompletion private function __flushGLDepth():Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
-	@:noCompletion private function __flushFramebuffer():Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
 	@:noCompletion private function __flushProgram():Void
 	{
 		// var shader = __state.shader;
@@ -1754,8 +1674,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 
 	@:noCompletion private function __flushViewport():Void
 	{
-		// TODO: Cache
-
 		if (parent.__state.renderToTexture == null)
 		{
 			if (!__presenting && __stage3D == null && __backBufferTexture != null)
@@ -1777,35 +1695,8 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		}
 		else
 		{
-			var width = 0, height = 0;
-
-			// TODO: Avoid use of Std.is
-			if ((parent.__state.renderToTexture is Texture))
-			{
-				var texture2D:Texture = cast parent.__state.renderToTexture;
-				width = texture2D.__width;
-				height = texture2D.__height;
-			}
-			else if ((parent.__state.renderToTexture is RectangleTexture))
-			{
-				var rectTexture:RectangleTexture = cast parent.__state.renderToTexture;
-				width = rectTexture.__width;
-				height = rectTexture.__height;
-			}
-			else if ((parent.__state.renderToTexture is CubeTexture))
-			{
-				var cubeTexture:CubeTexture = cast parent.__state.renderToTexture;
-				width = cubeTexture.__size;
-				height = cubeTexture.__size;
-			}
-			else if ((parent.__state.renderToTexture is MultiBufferTexture))
-			{
-				var multiBufferTexture:MultiBufferTexture = cast parent.__state.renderToTexture;
-				width = multiBufferTexture.__width;
-				height = multiBufferTexture.__height;
-			}
-
-			__setDrawViewRect(0, 0, width, height);
+			final target = parent.__state.renderToTexture;
+			__setDrawViewRect(0, 0, target.__width, target.__height);
 		}
 	}
 
@@ -1954,12 +1845,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 		}
 	}
 
-	@:noCompletion private function __setGLBlend(enable:Bool):Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
-	}
-
 	// Need to make a Context3DBlendEqation instead of relying on GL's
 	@:noCompletion private static inline var GL_FUNC_ADD:Int = 0x8006;
 	@:noCompletion private static inline var GL_MIN:Int = 0x8007;
@@ -1979,12 +1864,6 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			case GL_MAX: bgfx.STATE_BLEND_EQUATION_MAX;
 			default: bgfx.STATE_BLEND_EQUATION_ADD;
 		}
-	}
-
-	@:noCompletion private function __setGLScissorTest(enable:Bool):Void
-	{
-		// stub
-		openfl.Lib.notImplemented();
 	}
 
 	// Get & Set Methods

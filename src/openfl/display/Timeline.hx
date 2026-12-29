@@ -161,7 +161,6 @@ class Timeline
 			{
 				if (__frameScripts.exists(script.frame))
 				{
-					// TODO: Does this merging code work?
 					var existing = __frameScripts.get(script.frame);
 					var append = script.script;
 					__frameScripts.set(script.frame, function(clip:MovieClip)

@@ -69,7 +69,7 @@ class PerspectiveProjection
 		point (0,0). The default projection transformation center is in the middle of the stage, which means the
 		three-dimensional display objects disappear toward the center of the stage as they move backwards in the z axis.
 	**/
-	public var projectionCenter:Point; // FIXME: does this do anything at all?
+	public var projectionCenter:Point; // Not used: OpenFL does not draw display objects in 3D
 
 	@:noCompletion private var __fieldOfView:Float;
 	@:noCompletion private var matrix3D:Matrix3D;

@@ -7,7 +7,9 @@ import openfl.display3D.Context3DWrapMode;
 import openfl.display3D.Context3DBlendTarget;
 
 /**
-	// TODO: Document GLSL Shaders
+	In OpenFL this is a `sampler2D` uniform of a GLSL program. What follows is about Pixel Bender in
+	Flash, which works alike.
+
 	A ShaderInput instance represents a single input image for a shader
 	kernel. A kernel can be defined to accept zero, one, or more source images
 	that are used in the kernel execution. A ShaderInput instance provides a

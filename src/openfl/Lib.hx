@@ -102,7 +102,6 @@ class Lib
 			if ((value is Bool) || value == Bool) return "Bool";
 			else if ((value is Int) || value == Int) return "Int";
 			else if ((value is Float) || value == Float) return "Float";
-			// TODO: Array? Map?
 			else
 				return null;
 		}

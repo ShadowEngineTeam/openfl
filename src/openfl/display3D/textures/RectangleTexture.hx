@@ -109,7 +109,6 @@ import openfl.utils.ByteArray;
 	{
 		if (super.__setSamplerState(state))
 		{
-			// TODO: mip generation?
 			var bgfx = __context.bgfx;
 			// bgfx has no per-texture anisotropic filtering
 			// it's defined globally by the reset flags

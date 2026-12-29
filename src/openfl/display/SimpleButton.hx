@@ -239,8 +239,7 @@ class SimpleButton extends InteractiveObject
 			}
 		}
 
-		// TODO: Better fix?
-		// (this is caused by the "hitObject" logic in hit testing)
+		// The "hitObject" logic in hit testing adds the button more than once
 
 		if (stack != null)
 		{

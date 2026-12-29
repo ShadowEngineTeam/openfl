@@ -370,8 +370,6 @@ class Tile
 
 	@:noCompletion private function __findTileset():Tileset
 	{
-		// TODO: Avoid Std.is
-
 		if (tileset != null) return tileset;
 		if ((parent is Tilemap)) return parent.tileset;
 		if (parent == null) return null;
@@ -749,7 +747,6 @@ class Tile
 
 	@:keep @:noCompletion private function get_width():Float
 	{
-		// TODO how does pooling work with flash target?
 		var result:Rectangle = Rectangle.__pool.get();
 
 		__findTileRect(result);

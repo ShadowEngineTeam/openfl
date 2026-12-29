@@ -605,39 +605,37 @@ abstract Vector<T>(IVector<T>)
 	**/
 	#if !doc_gen
 	#if (haxe_ver >= 4.3)
-	overload extern public inline function unshift(value:T):Void
+	overload extern public inline function unshift(value:T):Int
 	{
 		this.unshift(value);
+		return this.length;
 	}
 
-	overload extern public inline function unshift(args:haxe.Rest<T>):Void
+	overload extern public inline function unshift(args:haxe.Rest<T>):Int
 	{
-		// TODO: We're supposed to return a value here, but we dont.
-		// var ret:Int = this.length;
-		for (value in args)
+		var i = args.length;
+		while (--i >= 0)
 		{
-			// ret =
-			this.unshift(value);
+			this.unshift(args[i]);
 		}
-		// return ret;
+		return this.length;
 	}
 	#else
-	public inline function unshift(args:haxe.Rest<T>):Void
+	public inline function unshift(args:haxe.Rest<T>):Int
 	{
-		// TODO: We're supposed to return a value here, but we dont.
-		// var ret:Int = this.length;
-		for (value in args)
+		var i = args.length;
+		while (--i >= 0)
 		{
-			// ret =
-			this.unshift(value);
+			this.unshift(args[i]);
 		}
-		// return ret;
+		return this.length;
 	}
 	#end
 	#else
-	public inline function unshift(value:T):Void
+	public inline function unshift(value:T):Int
 	{
 		this.unshift(value);
+		return this.length;
 	}
 	#end
 

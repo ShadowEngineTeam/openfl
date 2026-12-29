@@ -435,7 +435,7 @@ import sys.io.Process;
 		Specifies whether the system supports running 64-bit processes. The server
 		string is `PR64`.
 	**/
-	public static var supports64BitProcesses(default, null) = #if desktop true #else false #end; // TODO
+	public static var supports64BitProcesses(default, null) = #if (desktop || HXCPP_ARM64 || HXCPP_X86_64) true #else false #end;
 
 	/**
 		Specifies the type of touchscreen supported, if any. Values are defined in
@@ -517,8 +517,7 @@ import sys.io.Process;
 	// Getters & Setters
 	@:noCompletion private static inline function get_cpuArchitecture():String
 	{
-		// TODO: Check architecture
-		#if (mobile && !simulator && !emulator)
+		#if (HXCPP_ARM64 || HXCPP_ARMV7 || (mobile && !simulator && !emulator))
 		return "ARM";
 		#else
 		return "x86";

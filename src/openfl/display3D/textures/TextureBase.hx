@@ -335,9 +335,6 @@ class TextureBase extends EventDispatcher
 		var bgfx = __context.bgfx;
 		var format:Int;
 
-		// TODO: find an alternative for this?
-		if (this is openfl.display3D.textures.CubeTexture) return;
-
 		if (image.buffer.bitsPerPixel == 1) format = BGFXTextureFormat.R8;
 		else
 		{

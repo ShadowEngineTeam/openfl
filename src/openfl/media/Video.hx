@@ -160,9 +160,6 @@ class Video extends DisplayObject
 	@:noCompletion private var __currentHeight:Float;
 	@:noCompletion private var __dirty:Bool;
 	@:noCompletion private var __height:Float;
-	@:noCompletion private var __indexBuffer:IndexBuffer3D;
-	@:noCompletion private var __indexBufferContext:RenderContext;
-	@:noCompletion private var __indexBufferData:UInt16Array;
 	@:noCompletion private var __stream:NetStream;
 	@:noCompletion private var __texture:RectangleTexture;
 	@:noCompletion private var __textureTime:Float;
@@ -248,27 +245,9 @@ class Video extends DisplayObject
 
 	@:noCompletion private function __getIndexBuffer(context:Context3D):IndexBuffer3D
 	{
-		#if lime
-		if (__indexBuffer == null || __indexBufferContext != context.__context)
-		{
-			// TODO: Use shared buffer on context
-
-			__indexBufferData = new UInt16Array(6);
-			__indexBufferData[0] = 0;
-			__indexBufferData[1] = 1;
-			__indexBufferData[2] = 2;
-			__indexBufferData[3] = 2;
-			__indexBufferData[4] = 1;
-			__indexBufferData[5] = 3;
-
-			__indexBufferContext = context.__context;
-			__indexBuffer = context.createIndexBuffer(6);
-			__indexBuffer.uploadFromTypedArray(__indexBufferData);
-		}
-		#end
-
-		return __indexBuffer;
+		return context.__getBitmapIndexBuffer();
 	}
+
 
 	@:noCompletion private function __getTexture(context:Context3D):RectangleTexture
 	{

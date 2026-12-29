@@ -821,8 +821,6 @@ import openfl.utils.ObjectPool;
 			}
 		}
 
-		// TODO: Reset to EVEN_ODD after current path is filled?
-		// if (winding == GraphicsPathWinding.NON_ZERO) __commands.windingEvenOdd ();
 	}
 
 	/**
@@ -1111,8 +1109,6 @@ import openfl.utils.ObjectPool;
 
 		if (indices == null)
 		{
-			// TODO: Allow null indices
-
 			if (vertLength % 3 != 0)
 			{
 				throw new ArgumentError("Not enough vertices to close a triangle.");
@@ -1522,8 +1518,6 @@ import openfl.utils.ObjectPool;
 			return;
 		}
 
-		// TODO: Should we consider the origin instead, instead of inflating in all directions?
-
 		__inflateBounds(__positionX - __strokePadding, __positionY - __strokePadding);
 		__inflateBounds(__positionX + __strokePadding, __positionY + __strokePadding);
 
@@ -1795,7 +1789,7 @@ import openfl.utils.ObjectPool;
 	{
 		var data = new DrawCommandReader(__commands);
 		var path:GraphicsPath = null;
-		var stroke:GraphicsStroke;
+		var stroke:GraphicsStroke = null;
 
 		for (type in __commands.types)
 		{
@@ -1850,21 +1844,17 @@ import openfl.utils.ObjectPool;
 					path.__drawRoundRect(c.x, c.y, c.width, c.height, c.ellipseWidth, c.ellipseHeight != null ? c.ellipseHeight : c.ellipseWidth);
 
 				case LINE_GRADIENT_STYLE:
-					// TODO
-
 					var c = data.readLineGradientStyle();
-				// stroke = new GraphicsStroke (c.thickness, c.pixelHinting, c.scaleMode, c.caps, c.joints, c.miterLimit);
-				// stroke.fill = new GraphicsGradientFill (c.type, c.colors, c.alphas, c.ratios, c.matrix, c.spreadMethod, c.interpolationMethod, c.focalPointRatio);
-				// graphicsData.push (stroke);
+					stroke = __cloneStroke(stroke);
+					stroke.fill = new GraphicsGradientFill(c.type, c.colors, c.alphas, c.ratios, c.matrix, c.spreadMethod, c.interpolationMethod,
+						c.focalPointRatio);
+					graphicsData.push(stroke);
 
 				case LINE_BITMAP_STYLE:
-					// TODO
-
 					var c = data.readLineBitmapStyle();
-					path = null;
-				// stroke = new GraphicsStroke (c.thickness, c.pixelHinting, c.scaleMode, c.caps, c.joints, c.miterLimit);
-				// stroke.fill = new GraphicsBitmapFill (c.bitmap, c.matrix, c.repeat, c.smooth);
-				// graphicsData.push (stroke);
+					stroke = __cloneStroke(stroke);
+					stroke.fill = new GraphicsBitmapFill(c.bitmap, c.matrix, c.repeat, c.smooth);
+					graphicsData.push(stroke);
 
 				case LINE_STYLE:
 					var c = data.readLineStyle();
@@ -1900,6 +1890,13 @@ import openfl.utils.ObjectPool;
 		{
 			graphicsData.push(path);
 		}
+	}
+
+	// A gradient or a bitmap goes on with the line that was set before it
+	@:noCompletion private static function __cloneStroke(stroke:GraphicsStroke):GraphicsStroke
+	{
+		if (stroke == null) return new GraphicsStroke();
+		return new GraphicsStroke(stroke.thickness, stroke.pixelHinting, stroke.scaleMode, stroke.caps, stroke.joints, stroke.miterLimit);
 	}
 
 	@:noCompletion private function __update(displayMatrix:Matrix, pixelRatio:Float, allowRenderSizeReuse:Bool = false):Void

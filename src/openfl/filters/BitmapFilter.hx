@@ -54,11 +54,6 @@ class BitmapFilter
 		return new BitmapFilter();
 	}
 
-	@:noCompletion private function __applyFilter(bitmapData:BitmapData, sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point):BitmapData
-	{
-		return sourceBitmapData;
-	}
-
 	@:noCompletion private function __initShader(renderer:DisplayObjectRenderer, pass:Int, sourceBitmapData:BitmapData):Shader
 	{
 		// return renderer.__defaultShader;

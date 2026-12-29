@@ -385,7 +385,6 @@ class WebSocket
 					}
 					lengthBytes = 10;
 
-					// TODO:Implement 64 bit read and write to ByteArray
 					var high:Int = 0;
 					var low:Int = 0;
 

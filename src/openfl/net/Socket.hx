@@ -1001,20 +1001,7 @@ class Socket extends EventDispatcher implements IDataInput implements IDataOutpu
 
 	@:noCompletion private function socket_onError(e):Void
 	{
-		// TODO: should this be an IOErrorEvent instead of an Event?
-		// if not, then we should add a comment explaining why
-		#if openfl_pool_events
-		var ioErrorEvent = Event.__pool.get();
-		ioErrorEvent.type = IOErrorEvent.IO_ERROR;
-		#else
-		var ioErrorEvent = new Event(IOErrorEvent.IO_ERROR);
-		#end
-
-		dispatchEvent(ioErrorEvent);
-
-		#if openfl_pool_events
-		Event.__pool.release(ioErrorEvent);
-		#end
+		dispatchEvent(new IOErrorEvent(IOErrorEvent.IO_ERROR));
 	}
 
 	@:noCompletion private function socket_onMessage(msg:Dynamic):Void

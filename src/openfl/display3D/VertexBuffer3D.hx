@@ -242,8 +242,6 @@ class VertexBuffer3D
 	{
 		if (data == null) return;
 
-		// TODO: Optimize more
-
 		var start = startVertex * __vertexSize;
 		var count = numVertices * __vertexSize;
 		var length = start + count;
@@ -288,8 +286,6 @@ class VertexBuffer3D
 	public function uploadFromArray(data:Array<Float>, startVertex:Int, numVertices:Int):Void
 	{
 		if (data == null) return;
-
-		// TODO: Optimize more
 
 		var start = startVertex * __vertexSize;
 		var count = numVertices * __vertexSize;

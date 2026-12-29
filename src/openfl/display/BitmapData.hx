@@ -366,51 +366,50 @@ class BitmapData implements IBitmapDrawable
 	**/
 	public function applyFilter(sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point, filter:BitmapFilter):Void
 	{
-		if (!readable || sourceBitmapData == null || !sourceBitmapData.__canRead()) return;
+		var context = Lib.current.stage.context3D;
+		if (!readable || sourceBitmapData == null || filter == null || context == null) return;
 
-		// TODO: Ways to optimize this?
+		var bitmap = new BitmapData(width, height, true, 0);
+		bitmap.__prepareDraw(context);
+		bitmap.copyPixels(sourceBitmapData, sourceRect, destPoint);
 
-		var needSecondBitmapData = filter.__needSecondBitmapData;
-		var needCopyOfOriginal = filter.__preserveObject;
+		var bitmap2 = new BitmapData(width, height, true, 0);
+		bitmap2.__prepareDraw(context);
 
-		var bitmapData2:BitmapData = null;
-		var bitmapData3:BitmapData = null;
+		var original = filter.__preserveObject ? bitmap.clone(false) : null;
 
-		if (needSecondBitmapData)
+		var renderer = new Context3DRenderer(context, bitmap2);
+		renderer.__worldTransform = new Matrix();
+
+		for (i in 0...filter.__numShaderPasses)
 		{
-			bitmapData2 = new BitmapData(width, height, true, 0);
-		}
-		else
-		{
-			bitmapData2 = this;
-		}
+			var shader = filter.__initShader(renderer, i, original);
+			renderer.__setBlendMode(filter.__shaderBlendMode);
+			renderer.__setRenderTarget(bitmap2);
+			renderer.__renderFilterPass(bitmap, shader, filter.__smooth);
 
-		if (needCopyOfOriginal)
-		{
-			bitmapData3 = new BitmapData(width, height, true, 0);
-		}
-
-		if (filter.__preserveObject)
-		{
-			bitmapData3.copyPixels(this, rect, destPoint);
+			var last = bitmap;
+			bitmap = bitmap2;
+			bitmap2 = last;
 		}
 
-		var lastBitmap = filter.__applyFilter(bitmapData2, this, sourceRect, destPoint);
+		renderer.__setBlendMode(NORMAL);
 
-		if (filter.__preserveObject)
-		{
-			lastBitmap.draw(bitmapData3, null, null);
-		}
+		__prepareDraw(context);
+		context.__blitTexture(__texture, bitmap.__texture, width, height);
 
-		if (needSecondBitmapData && lastBitmap == bitmapData2)
-		{
-			bitmapData2.image.version = image.version;
-			__image = bitmapData2.image;
-		}
-
-		image.dirty = true;
-		image.version++;
+		bitmap.__disposeDrawn();
+		bitmap2.__disposeDrawn();
+		if (original != null) original.__disposeDrawn();
 	}
+
+	// A bitmap only used in between does not wait for the garbage collector
+	@:noCompletion private function __disposeDrawn():Void
+	{
+		__textureShared = false;
+		dispose();
+	}
+
 
 	/**
 		Returns a new BitmapData object that is a clone of the original instance with an exact copy of the contained bitmap.
@@ -980,7 +979,6 @@ class BitmapData implements IBitmapDrawable
 
 			if (__textureContext == null)
 			{
-				// TODO: Some way to select current GL context for renderer?
 				__textureContext = Application.current.window.context;
 			}
 
@@ -1399,14 +1397,13 @@ class BitmapData implements IBitmapDrawable
 	**/
 	@:dox(hide) public function getIndexBuffer(context:Context3D, scale9Grid:Rectangle = null):IndexBuffer3D
 	{
+		if (scale9Grid == null) return context.__getBitmapIndexBuffer();
+
 		if (__indexBuffer == null
 			|| __indexBufferContext != context.__context
-			|| (scale9Grid != null && __indexBufferGrid == null)
-			|| (__indexBufferGrid != null && !__indexBufferGrid.equals(scale9Grid)))
+			|| __indexBufferGrid == null
+			|| !__indexBufferGrid.equals(scale9Grid))
 		{
-			// TODO: Use shared buffer on context
-			// TODO: Support for UVs other than scale-9 grid?
-
 			__indexBufferContext = context.__context;
 			__indexBuffer = null;
 
@@ -1607,9 +1604,6 @@ class BitmapData implements IBitmapDrawable
 	**/
 	@:dox(hide) public function getVertexBuffer(context:Context3D, scale9Grid:Rectangle = null, targetObject:DisplayObject = null):VertexBuffer3D
 	{
-		// TODO: Support for UVs other than scale-9 grid?
-		// TODO: Better way of handling object transform?
-
 		if (__vertexBuffer == null
 			|| __vertexBufferContext != context.__context
 			|| (scale9Grid != null && __vertexBufferGrid == null)
@@ -2109,7 +2103,6 @@ class BitmapData implements IBitmapDrawable
 		if (!__canRead()) return null;
 		if (rect == null) rect = this.rect;
 		var byteArray = ByteArray.fromBytes(image.getPixels(rect.__toLimeRectangle(), ARGB32));
-		// TODO: System endian order
 		byteArray.endian = Endian.BIG_ENDIAN;
 		return byteArray;
 	}

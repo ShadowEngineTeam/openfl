@@ -1253,155 +1253,43 @@ class Matrix3D
 	**/
 	public function pointAt(pos:Vector3D, at:Vector3D = null, up:Vector3D = null):Void
 	{
-		/**
+		// The way `at` points after the turn, and the way `up` does: towards the target, and as far up as that leaves
+		var dir = pos.subtract(position);
+		if (dir.normalize() == 0) return;
 
-			TODO: Need to fix this method
+		var dirUp = __perpendicular(new Vector3D(0, -1, 0), dir);
+		var dirRight = dir.crossProduct(dirUp);
 
-			```
-			trace ("[0.7071067690849304,0,-0.7071067690849304,0,0.5773502588272095,0.5773502588272095,0.5773502588272095,0,0.40824827551841736,-0.8164965510368347,0.40824827551841736,0,0,0,0,1]");
+		at = at != null ? at.clone() : new Vector3D(0, 0, -1);
+		at.normalize();
+		up = __perpendicular(up != null ? up : new Vector3D(0, -1, 0), at);
+		var right = at.crossProduct(up);
 
-			var matrix3D = new Matrix3D ();
-			matrix3D.pointAt (new Vector3D (2, 2, 2, 2), new Vector3D (0, 1, 0, 0), new Vector3D (0, 0, 1, 0));
-			```
+		rawData[0] = at.x * dir.x + up.x * dirUp.x + right.x * dirRight.x;
+		rawData[1] = at.x * dir.y + up.x * dirUp.y + right.x * dirRight.y;
+		rawData[2] = at.x * dir.z + up.x * dirUp.z + right.x * dirRight.z;
+		rawData[3] = 0;
+		rawData[4] = at.y * dir.x + up.y * dirUp.x + right.y * dirRight.x;
+		rawData[5] = at.y * dir.y + up.y * dirUp.y + right.y * dirRight.y;
+		rawData[6] = at.y * dir.z + up.y * dirUp.z + right.y * dirRight.z;
+		rawData[7] = 0;
+		rawData[8] = at.z * dir.x + up.z * dirUp.x + right.z * dirRight.x;
+		rawData[9] = at.z * dir.y + up.z * dirUp.y + right.z * dirRight.y;
+		rawData[10] = at.z * dir.z + up.z * dirUp.z + right.z * dirRight.z;
+		rawData[11] = 0;
+	}
 
-			Below is progress toward the solution (I think), the current implementation is broken
+	@:noCompletion private static function __perpendicular(vector:Vector3D, to:Vector3D):Vector3D
+	{
+		var result = to.clone();
+		result.scaleBy(-vector.dotProduct(to));
+		result = result.add(vector);
 
-			I believe the Flash implementation returns an identity matrix if at and/or up are not normalized
+		// Along each other, any way across will do
+		if (result.length < 0.00001) result = to.crossProduct(Math.abs(to.x) < 0.9 ? new Vector3D(1, 0, 0) : new Vector3D(0, 0, 1));
 
-		**/
-
-		// zaxis = normal(Eye - At)
-		// xaxis = normal(cross(Up, zaxis))
-		// yaxis = cross(zaxis, xaxis)
-
-		// xaxis.x           yaxis.x           zaxis.x          0
-		// xaxis.y           yaxis.y           zaxis.y          0
-		// xaxis.z           yaxis.z           zaxis.z          0
-		// dot(xaxis, eye)   dot(yaxis, eye)   dot(zaxis, eye)  1
-
-		// if (at == null) at = new Vector3D (0, 1, 0);
-		// if (up == null) up = new Vector3D (0, 0, 1);
-
-		// var eye = position;
-		// var target = pos;
-
-		// // how to include `at`?
-
-		// var zaxis = eye.subtract (target);
-		// zaxis.normalize ();
-		// // zaxis = zaxis.crossProduct (at);
-		// // zaxis.normalize ();
-
-		// var xaxis = up.crossProduct (zaxis);
-		// xaxis.normalize ();
-
-		// var yaxis = zaxis.crossProduct (xaxis);
-
-		// var dec = decompose (QUATERNION);
-
-		// rawData[0] = xaxis.x;
-		// rawData[1] = xaxis.y;
-		// rawData[2] = xaxis.z;
-		// rawData[3] = xaxis.dotProduct (eye);
-
-		// rawData[4] = yaxis.x;
-		// rawData[5] = yaxis.y;
-		// rawData[6] = yaxis.z;
-		// rawData[7] = yaxis.dotProduct (eye);
-
-		// rawData[8] = zaxis.x;
-		// rawData[9] = zaxis.y;
-		// rawData[10] = zaxis.z;
-		// rawData[11] = zaxis.dotProduct (eye);
-
-		// rawData[12] = 0;
-		// rawData[13] = 0;
-		// rawData[14] = 0;
-		// rawData[15] = 1.0;
-
-		// var dec2 = decompose (QUATERNION);
-		// dec[1] = dec2[1];
-		// recompose (dec, QUATERNION);
-
-		// rawData[0] = xaxis.x;
-		// rawData[4] = xaxis.y;
-		// rawData[8] = xaxis.z;
-		// rawData[12] = xaxis.dotProduct (eye);
-
-		// rawData[1] = yaxis.x;
-		// rawData[5] = yaxis.y;
-		// rawData[9] = yaxis.z;
-		// rawData[13] = yaxis.dotProduct (eye);
-
-		// rawData[2] = zaxis.x;
-		// rawData[6] = zaxis.y;
-		// rawData[10] = zaxis.z;
-		// rawData[14] = zaxis.dotProduct (eye);
-
-		// rawData[3] = 0;
-		// rawData[7] = 0;
-		// rawData[11] = 0;
-		// rawData[15] = 1.0;
-
-		/** **/
-
-		if (at == null)
-		{
-			at = new Vector3D(0, 0, -1);
-		}
-
-		if (up == null)
-		{
-			up = new Vector3D(0, -1, 0);
-		}
-
-		var dir = at.subtract(pos);
-		var vup = up.clone();
-		var right:Vector3D;
-
-		dir.normalize();
-		vup.normalize();
-
-		var dir2 = dir.clone();
-		dir2.scaleBy(vup.dotProduct(dir));
-
-		vup = vup.subtract(dir2);
-
-		if (vup.length > 0)
-		{
-			vup.normalize();
-		}
-		else
-		{
-			if (dir.x != 0)
-			{
-				vup = new Vector3D(-dir.y, dir.x, 0);
-			}
-			else
-			{
-				vup = new Vector3D(1, 0, 0);
-			}
-		}
-
-		right = vup.crossProduct(dir);
-		right.normalize();
-
-		rawData[0] = right.x;
-		rawData[4] = right.y;
-		rawData[8] = right.z;
-		rawData[12] = 0.0;
-		rawData[1] = vup.x;
-		rawData[5] = vup.y;
-		rawData[9] = vup.z;
-		rawData[13] = 0.0;
-		rawData[2] = dir.x;
-		rawData[6] = dir.y;
-		rawData[10] = dir.z;
-		rawData[14] = 0.0;
-		rawData[3] = pos.x;
-		rawData[7] = pos.y;
-		rawData[11] = pos.z;
-		rawData[15] = 1.0;
+		result.normalize();
+		return result;
 	}
 
 	/**

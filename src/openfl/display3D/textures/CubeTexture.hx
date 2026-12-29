@@ -191,6 +191,9 @@ import openfl.utils.ByteArray;
 		__uploadedSides |= 1 << side;
 	}
 
+	// A side at a time is uploaded instead
+	@:noCompletion private override function __uploadFromImage(image:lime.graphics.Image):Void {}
+
 	@:noCompletion private override function __getFramebuffer(enableDepthAndStencil:Bool, antiAlias:Int, surfaceSelector:Int):Dynamic
 	{
 		// TODO: cube texture FB for bgfx?

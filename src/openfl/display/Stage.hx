@@ -911,7 +911,6 @@ class Stage extends DisplayObjectContainer implements IModule
 			Lib.current.__loaderInfo.content = Lib.current;
 		}
 
-		// TODO: Do not rely on Lib.current
 		__uncaughtErrorEvents = Lib.current.__loaderInfo.uncaughtErrorEvents;
 
 		this.application = window.application;
@@ -955,7 +954,6 @@ class Stage extends DisplayObjectContainer implements IModule
 	{
 		__invalidated = true;
 
-		// TODO: Should this not mark as dirty?
 		__renderDirty = true;
 	}
 
@@ -1017,8 +1015,6 @@ class Stage extends DisplayObjectContainer implements IModule
 
 			for (dispatcher in dispatchers)
 			{
-				// TODO: Way to resolve dispatching occurring if object not on stage
-
 				if (dispatcher.stage == this || dispatcher.stage == null)
 				{
 					if (__uncaughtErrorEvents.__enabled)
@@ -1132,62 +1128,11 @@ class Stage extends DisplayObjectContainer implements IModule
 	@SuppressWarnings("checkstyle:LeftCurly")
 	@:noCompletion private function __dispatchStack(event:Event, stack:Array<DisplayObject>):Void
 	{
-		// TODO: Prevent repetition
 		if (__uncaughtErrorEvents.__enabled)
 		{
 			try
 			{
-				var target:DisplayObject;
-				var length = stack.length;
-
-				if (length == 0)
-				{
-					event.eventPhase = EventPhase.AT_TARGET;
-					target = cast event.target;
-					target.__dispatch(event);
-				}
-				else
-				{
-					event.eventPhase = EventPhase.CAPTURING_PHASE;
-					event.target = stack[stack.length - 1];
-
-					for (i in 0...length - 1)
-					{
-						stack[i].__dispatch(event);
-
-						if (event.__isCanceled)
-						{
-							return;
-						}
-					}
-
-					event.eventPhase = EventPhase.AT_TARGET;
-					target = cast event.target;
-					target.__dispatch(event);
-
-					if (event.__isCanceled)
-					{
-						return;
-					}
-
-					if (event.bubbles)
-					{
-						event.eventPhase = EventPhase.BUBBLING_PHASE;
-						var i = length - 2;
-
-						while (i >= 0)
-						{
-							stack[i].__dispatch(event);
-
-							if (event.__isCanceled)
-							{
-								return;
-							}
-
-							i--;
-						}
-					}
-				}
+				__dispatchPhases(event, stack);
 			}
 			catch (e:Dynamic)
 			{
@@ -1196,21 +1141,51 @@ class Stage extends DisplayObjectContainer implements IModule
 		}
 		else
 		{
-			var target:DisplayObject;
-			var length = stack.length;
+			__dispatchPhases(event, stack);
+		}
+	}
 
-			if (length == 0)
+	@:noCompletion private function __dispatchPhases(event:Event, stack:Array<DisplayObject>):Void
+	{
+		var target:DisplayObject;
+		var length = stack.length;
+
+		if (length == 0)
+		{
+			event.eventPhase = EventPhase.AT_TARGET;
+			target = cast event.target;
+			target.__dispatch(event);
+		}
+		else
+		{
+			event.eventPhase = EventPhase.CAPTURING_PHASE;
+			event.target = stack[stack.length - 1];
+
+			for (i in 0...length - 1)
 			{
-				event.eventPhase = EventPhase.AT_TARGET;
-				target = cast event.target;
-				target.__dispatch(event);
+				stack[i].__dispatch(event);
+
+				if (event.__isCanceled)
+				{
+					return;
+				}
 			}
-			else
-			{
-				event.eventPhase = EventPhase.CAPTURING_PHASE;
-				event.target = stack[stack.length - 1];
 
-				for (i in 0...length - 1)
+			event.eventPhase = EventPhase.AT_TARGET;
+			target = cast event.target;
+			target.__dispatch(event);
+
+			if (event.__isCanceled)
+			{
+				return;
+			}
+
+			if (event.bubbles)
+			{
+				event.eventPhase = EventPhase.BUBBLING_PHASE;
+				var i = length - 2;
+
+				while (i >= 0)
 				{
 					stack[i].__dispatch(event);
 
@@ -1218,33 +1193,8 @@ class Stage extends DisplayObjectContainer implements IModule
 					{
 						return;
 					}
-				}
 
-				event.eventPhase = EventPhase.AT_TARGET;
-				target = cast event.target;
-				target.__dispatch(event);
-
-				if (event.__isCanceled)
-				{
-					return;
-				}
-
-				if (event.bubbles)
-				{
-					event.eventPhase = EventPhase.BUBBLING_PHASE;
-					var i = length - 2;
-
-					while (i >= 0)
-					{
-						stack[i].__dispatch(event);
-
-						if (event.__isCanceled)
-						{
-							return;
-						}
-
-						i--;
-					}
+					i--;
 				}
 			}
 		}
@@ -1955,7 +1905,6 @@ class Stage extends DisplayObjectContainer implements IModule
 	@:noCompletion private function __renderAfterEvent():Void
 	{
 		#if native
-		// TODO: should Lime have a public API to force rendering?
 		window.__backend.render();
 		#end
 		var cancelled = __render(window.context);
@@ -2212,7 +2161,6 @@ class Stage extends DisplayObjectContainer implements IModule
 
 	@:noCompletion private function __onLimeTouchCancel(touch:Touch):Void
 	{
-		// TODO: Should we handle this differently?
 		var isPrimaryTouchPoint = __primaryTouch == touch;
 		if (isPrimaryTouchPoint)
 		{
@@ -2342,7 +2290,6 @@ class Stage extends DisplayObjectContainer implements IModule
 		#end
 
 		#if !desktop
-		// TODO: Is this needed?
 		__renderDirty = true;
 		#end
 

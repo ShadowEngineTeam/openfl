@@ -20,7 +20,9 @@ import openfl.display3D.Program3D;
 import openfl.utils.ByteArray;
 
 /**
-	// TODO: Document GLSL Shaders
+	In OpenFL this is a GLSL program (`glFragmentSource`, `glVertexSource`). What follows is about Pixel Bender in
+	Flash, which works alike.
+
 	A Shader instance represents a Pixel Bender shader kernel in ActionScript.
 	To use a shader in your application, you create a Shader instance for it.
 	You then use that Shader instance in the appropriate way according to the

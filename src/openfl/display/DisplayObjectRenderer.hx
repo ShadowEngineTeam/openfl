@@ -484,7 +484,6 @@ class DisplayObjectRenderer extends EventDispatcher
 				{
 					if (current.scrollRect != null)
 					{
-						// TODO: do we need to update transform if scroll rects haven't changed?
 						updateTransform = true;
 						break;
 					}
@@ -495,8 +494,6 @@ class DisplayObjectRenderer extends EventDispatcher
 			displayObject.__cacheBitmapMatrix.copyFrom(bitmapMatrix);
 			displayObject.__cacheBitmapMatrix.tx = 0;
 			displayObject.__cacheBitmapMatrix.ty = 0;
-
-			// TODO: Handle dimensions better if object has a scrollRect?
 
 			var bitmapWidth = 0, bitmapHeight = 0;
 			var filterWidth = 0, filterHeight = 0;

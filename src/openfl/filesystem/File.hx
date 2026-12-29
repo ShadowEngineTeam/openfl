@@ -1031,7 +1031,6 @@ class File extends FileReference
 		{
 			throw new Error("File or directory does not exist.", 3003);
 		}
-		// TODO: Error handing
 	}
 
 	/**
@@ -2368,7 +2367,6 @@ class File extends FileReference
 
 	@:noCompletion private function get_parent():File
 	{
-		// TODO:Can we optimize this?
 		var path:String = Path.removeTrailingSlashes(__path);
 
 		var lastIndex:Int = path.lastIndexOf(separator);

@@ -1344,9 +1344,6 @@ class Context3D extends EventDispatcher
 	@:noCompletion private function __flushTextures():Void
 		__backend.__flushTextures();
 
-	@:noCompletion private function __flushFramebuffer():Void
-		__backend.__flushFramebuffer();
-
 	@:noCompletion private function __flushViewport():Void
 		__backend.__flushViewport();
 
@@ -1359,18 +1356,26 @@ class Context3D extends EventDispatcher
 	@:noCompletion private function __dispose():Void
 		__backend.__dispose();
 
-	@:noCompletion private function __setGLBlend(enable:Bool):Void
-		__backend.__setGLBlend(enable);
-
 	@:noCompletion private function __setGLBlendEquation(value:Int):Void
 		__backend.__setGLBlendEquation(value);
-
-	@:noCompletion private function __setGLScissorTest(enable:Bool):Void
-		__backend.__setGLScissorTest(enable);
 
 	@:noCompletion public function __blitTexture(dst:TextureBase, src:TextureBase, width:Int, height:Int):Bool
 	{
 		return cast(__backend, openfl.display3D.backends.bgfx.BGFXContext3D).__blitTexture(dst, src, width, height);
+	}
+
+	@:noCompletion private var __bitmapIndexBuffer:IndexBuffer3D;
+
+	// The two triangles of a bitmap, the same for every one
+	@:noCompletion private function __getBitmapIndexBuffer():IndexBuffer3D
+	{
+		if (__bitmapIndexBuffer == null)
+		{
+			__bitmapIndexBuffer = createIndexBuffer(6);
+			__bitmapIndexBuffer.uploadFromTypedArray(new lime.utils.UInt16Array([0, 1, 2, 2, 1, 3]));
+		}
+
+		return __bitmapIndexBuffer;
 	}
 
 	@:noCompletion public function __readTexture(texture:TextureBase, pixels:lime.utils.UInt8Array):Bool

@@ -124,7 +124,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 		__values = new Array();
 
 		__setBlendMode(NORMAL);
-		__context3D.__setGLBlend(true);
 
 		__clipRects = new Array();
 		__maskObjects = new Array();
@@ -329,12 +328,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 		__currentShaderBuffer = null;
 
 		if (__currentShader == shader) return;
-
-		if (__currentShader != null)
-		{
-			// TODO: Integrate cleanup with Context3D
-			// __currentShader.__disable ();
-		}
 
 		if (shader == null)
 		{
@@ -549,8 +542,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 	{
 		if (shader != null)
 		{
-			// TODO: Change of GL context?
-
 			if (shader.__context == null)
 			{
 				shader.__context = __context3D;
@@ -568,8 +559,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 	{
 		if (shader != null)
 		{
-			// TODO: Change of GL context?
-
 			if (shader.__context == null)
 			{
 				shader.__context = __context3D;
@@ -587,8 +576,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 	{
 		if (shader != null)
 		{
-			// TODO: Change of GL context?
-
 			if (shader.__context == null)
 			{
 				shader.__context = __context3D;
@@ -725,7 +712,7 @@ class Context3DRenderer extends DisplayObjectRenderer
 
 	@:noCompletion private override function __pushMaskRect(rect:Rectangle, transform:Matrix):Void
 	{
-		// TODO: Handle rotation?
+		// What is rotated is clipped to the box around it. A Flixel camera with an angle counts on that to fill its corners.
 
 		if (__numClipRects == __clipRects.length)
 		{
@@ -784,12 +771,8 @@ class Context3DRenderer extends DisplayObjectRenderer
 
 			__renderDrawable(object);
 
-			// TODO: Handle this in Context3D as a viewport?
-
 			if (__offsetX > 0 || __offsetY > 0)
 			{
-				// __context3D.__setGLScissorTest (true);
-
 				if (__offsetX > 0)
 				{
 					__scissorRectangle.setTo(0, 0, __offsetX, __height);
@@ -837,8 +820,6 @@ class Context3DRenderer extends DisplayObjectRenderer
 			}
 
 			// __upscaled = (__worldTransform.a != 1 || __worldTransform.d != 1);
-
-			// TODO: Cleaner approach?
 
 			var cacheMask = object.__mask;
 			var cacheScrollRect = object.__scrollRect;

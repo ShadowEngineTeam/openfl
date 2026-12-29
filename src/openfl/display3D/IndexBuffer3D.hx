@@ -191,8 +191,6 @@ import openfl.utils.ByteArray;
 	**/
 	public function uploadFromVector(data:Vector<UInt>, startOffset:Int, count:Int):Void
 	{
-		// TODO: Optimize more
-
 		if (data == null) return;
 
 		var length = startOffset + count;
@@ -233,8 +231,6 @@ import openfl.utils.ByteArray;
 	**/
 	public function uploadFromArray(data:Array<UInt>, startOffset:Int, count:Int):Void
 	{
-		// TODO: Optimize more
-
 		if (data == null) return;
 
 		var length = startOffset + count;

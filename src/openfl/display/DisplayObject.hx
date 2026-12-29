@@ -1470,8 +1470,6 @@ class DisplayObject extends EventDispatcher implements IBitmapDrawable
 		}
 		else
 		{
-			// TODO: Should we have smaller bounds if scrollRect is larger than content?
-
 			var r = Rectangle.__pool.get();
 			r.copyFrom(__scrollRect);
 			r.__transform(r, matrix);

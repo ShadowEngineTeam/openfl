@@ -1,8 +1,5 @@
 package openfl.filters;
 
-import lime._internal.graphics.ImageDataUtil;
-import lime.math.Vector2;
-import lime.math.Vector4;
 import openfl.display.BitmapData;
 import openfl.display.BitmapDataChannel;
 import openfl.display.DisplayObjectRenderer;
@@ -196,7 +193,7 @@ import openfl.geom.Rectangle;
 		__componentY = componentY;
 		__scaleX = scaleX;
 		__scaleY = scaleY;
-		__mode = mode; // TODO: not used
+		__mode = mode;
 		__color = color;
 		__alpha = alpha;
 
@@ -212,25 +209,9 @@ import openfl.geom.Rectangle;
 		return new DisplacementMapFilter(__mapBitmap, __mapPoint.clone(), __componentX, __componentY, __scaleX, __scaleY, __mode, __color, __alpha);
 	}
 
-	@:noCompletion private override function __applyFilter(bitmapData:BitmapData, sourceBitmapData:BitmapData, sourceRect:Rectangle, destPoint:Point):BitmapData
-	{
-		__updateMapMatrix();
-
-		ImageDataUtil.displaceMap(bitmapData.image, sourceBitmapData.image, __mapBitmap.image,
-
-			new Vector2(__mapPoint.x / __mapBitmap.width, __mapPoint.y / __mapBitmap.height),
-
-			new Vector4(__matrixData[0], __matrixData[4], __matrixData[8], __matrixData[12]),
-			new Vector4(__matrixData[1], __matrixData[5], __matrixData[9], __matrixData[13]), __smooth);
-
-		return bitmapData;
-	}
-
 	@:noCompletion private override function __initShader(renderer:DisplayObjectRenderer, pass:Int, sourceBitmapData:BitmapData):Shader
 	{
 		#if !macro
-		// TODO: mapX/mapY/mapU/mapV + offsets
-
 		__updateMapMatrix();
 
 		__displacementMapShader.uOffsets.value = __offset;
@@ -239,6 +220,22 @@ import openfl.geom.Rectangle;
 		__displacementMapShader.mapTextureCoordsOffset.value = [mapPoint.x / __mapBitmap.width, mapPoint.y / __mapBitmap.height];
 
 		__displacementMapShader.mapTexture.input = __mapBitmap;
+
+		__displacementMapShader.uMode.value = [
+			switch (__mode)
+			{
+				case DisplacementMapFilterMode.WRAP: 0.0;
+				case DisplacementMapFilterMode.CLAMP: 1.0;
+				case DisplacementMapFilterMode.IGNORE: 2.0;
+				default: 3.0;
+			}
+		];
+		__displacementMapShader.uColor.value = [
+			((__color >> 16) & 0xFF) / 255 * __alpha,
+			((__color >> 8) & 0xFF) / 255 * __alpha,
+			(__color & 0xFF) / 255 * __alpha,
+			__alpha
+		];
 		#end
 
 		return __displacementMapShader;
@@ -247,7 +244,6 @@ import openfl.geom.Rectangle;
 	@:noCompletion private function __updateMapMatrix():Void
 	{
 		var columnX:Int, columnY:Int;
-		var scale:Float = 1.0; // TODO: Stage's scale ?
 		var textureWidth:Float = __mapBitmap.width;
 		var textureHeight:Float = __mapBitmap.height;
 
@@ -268,8 +264,8 @@ import openfl.geom.Rectangle;
 		else
 			columnY = 3;
 
-		__matrixData[columnX * 4] = __scaleX * scale / textureWidth;
-		__matrixData[columnY * 4 + 1] = __scaleY * scale / textureHeight;
+		__matrixData[columnX * 4] = __scaleX / textureWidth;
+		__matrixData[columnY * 4 + 1] = __scaleY / textureHeight;
 	}
 
 	// Get & Set Methods
@@ -380,6 +376,8 @@ private class DisplacementMapShader extends BitmapFilterShader
 		uniform sampler2D mapTexture;
 		uniform vec4 uOffsets;
 		uniform mat4 uDisplacements;
+		uniform float uMode;
+		uniform vec4 uColor;
 		varying vec2 mapTextureCoords;
 
 		void main(void) {
@@ -392,7 +390,20 @@ private class DisplacementMapShader extends BitmapFilterShader
 			vec4 displacements_multiplied = mul(map_color_mod, uDisplacements);
 			vec4 result = vec4(openfl_TextureCoordv.x, openfl_TextureCoordv.y, 0.0, 1.0) + displacements_multiplied;
 
-			gl_FragColor = texture2D(openfl_Texture, vec2(result));
+			vec2 coord = result.xy;
+			// The last column and row of a filtered object are empty
+			vec2 size = vec2(1.0, 1.0) - vec2(1.0, 1.0) / openfl_TextureSize;
+			bool outside = coord.x < 0.0 || coord.y < 0.0 || coord.x > size.x || coord.y > size.y;
+
+			if (outside) {
+
+				if (uMode < 0.5) coord = fract(coord / size) * size;
+				else if (uMode > 1.5 && uMode < 2.5) coord = openfl_TextureCoordv;
+
+			}
+
+			vec4 color = texture2D(openfl_Texture, clamp(coord, vec2(0.0, 0.0), uMode < 1.5 ? size - vec2(0.5, 0.5) / openfl_TextureSize : vec2(1.0, 1.0)));
+			gl_FragColor = (outside && uMode > 2.5) ? uColor : color;
 
 		}
 

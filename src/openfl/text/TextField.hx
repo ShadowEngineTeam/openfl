@@ -1405,28 +1405,6 @@ class TextField extends InteractiveObject
 					Log.warn("You found a bug in OpenFL's text code! Please save a copy of your project and create an issue on GitHub so we can fix this.");
 				}
 			}
-			/*
-				// robust catchers for myriad edge cases
-				// TODO: should this be here? it would force getLayoutGroups() to never soft fail and report there's a text bug
-				if (__textEngine.textFormatRanges.length == 0)
-				{
-					newRange = new TextFormatRange(defaultTextFormat.clone(), 0, endIndex);
-					newRange.format.__merge(format);
-					__textEngine.textFormatRanges.push(newRange);
-				}
-				else if (__textEngine.textFormatRanges[__textEngine.textFormatRanges.length - 1].end < __text.length)
-				{
-					newRange = new TextFormatRange(defaultTextFormat.clone(), __textEngine.textFormatRanges[__textEngine.textFormatRanges.length - 1].end, __text.length);
-					newRange.format.__merge(format);
-					__textEngine.textFormatRanges.push(newRange);
-				}
-				else if (__textEngine.textFormatRanges[0].start > 0)
-				{
-					newRange = new TextFormatRange(defaultTextFormat.clone(), 0, __textEngine.textFormatRanges[0].start);
-					newRange.format.__merge(format);
-					__textEngine.textFormatRanges.unshift(newRange);
-				}
-			 */
 		}
 
 		__dirty = true;
@@ -2611,15 +2589,12 @@ class TextField extends InteractiveObject
 
 		__isHTML = true;
 
-		// TODO: Should this run before or after setting raw __htmlText?
 		if (condenseWhite)
 		{
 			value = ~/\s+/g.replace(value, " ");
 		}
 
 		__htmlText = value;
-		// TODO: Do not run the following if __htmlText is unchanged?
-
 		value = HTMLParser.parse(value, multiline, __styleSheet, __textFormat, __textEngine.textFormatRanges);
 
 		__updateText(value);
@@ -2838,16 +2813,13 @@ class TextField extends InteractiveObject
 
 	@:noCompletion private function set_styleSheet(value:StyleSheet):StyleSheet
 	{
-		if (__styleSheet != null && value == null)
+		var changed = value != __styleSheet;
+		__styleSheet = value;
+
+		// Without one the text keeps the look it has
+		if (value != null)
 		{
-			// TODO: Bake stylesheet into htmlText property
-			// TODO: Actually, does this already happen?
-		}
-		else if (value != null)
-		{
-			// TODO: Cleaner approach?
-			// TODO: Support for display and a:link, a:hover (etc) in renderer
-			if (__isHTML && value != __styleSheet)
+			if (__isHTML && changed)
 			{
 				__dirty = true;
 				__layoutDirty = true;
@@ -2855,10 +2827,10 @@ class TextField extends InteractiveObject
 				set_htmlText(__htmlText);
 			}
 
-			// TODO: Does the type change, or is the type value ignored?
+			// Text with a style sheet can't be edited
 			type = DYNAMIC;
 		}
-		return __styleSheet = value;
+		return value;
 	}
 
 	@:noCompletion private override function get_tabEnabled():Bool
@@ -2956,8 +2928,7 @@ class TextField extends InteractiveObject
 	{
 		if (__styleSheet != null)
 		{
-			// TODO: Is this the behavior of Flash Player, or is type simply
-			// ignored when the StyleSheet is present? (seems likely?)
+			// Text with a style sheet can't be edited
 			value = DYNAMIC;
 		}
 

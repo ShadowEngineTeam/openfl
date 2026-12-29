@@ -145,7 +145,7 @@ class URLLoader extends EventDispatcher
 	**/
 	public var dataFormat:URLLoaderDataFormat;
 
-	@:noCompletion private var __httpRequest:#if (display || macro || doc_gen) Dynamic #else _IHTTPRequest #end; // TODO: Better (non-private) solution
+	@:noCompletion private var __httpRequest:#if (display || macro || doc_gen) Dynamic #else _IHTTPRequest #end;
 
 	/**
 		Creates a URLLoader object.
@@ -432,11 +432,10 @@ class URLLoader extends EventDispatcher
 		__httpRequest.manageCookies = request.manageCookies;
 		__httpRequest.withCredentials = request.withCredentials;
 
-		// TODO: Better user agent?
 		var userAgent = request.userAgent;
 		if (userAgent == null) userAgent = "Mozilla/5.0 (Windows; U; en) AppleWebKit/420+ (KHTML, like Gecko) OpenFL/1.0";
 
-		__httpRequest.userAgent = request.userAgent;
+		__httpRequest.userAgent = userAgent;
 		__httpRequest.enableResponseHeaders = true;
 	}
 

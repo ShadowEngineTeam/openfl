@@ -49,7 +49,6 @@ class Context3DTilemap
 	{
 		if (!tilemap.__renderable || tilemap.__group.__tiles.length == 0 || tilemap.__worldAlpha <= 0)
 		{
-			// TODO: Use dirty to perform sparse update of buffers?
 			// This is required here because `openfl.display.Tilemap` sets dirty on enter_frame
 			tilemap.__group.__dirty = false;
 			return;

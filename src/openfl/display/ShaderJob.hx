@@ -3,7 +3,6 @@ package openfl.display;
 import openfl.events.EventDispatcher;
 
 /**
-	// TODO: Document GLSL Shaders
 	A ShaderJob instance is used to execute a shader operation in stand-alone
 	mode. The shader operation executes and returns its result data. It is up
 	to the developer to determine how to use the result.
