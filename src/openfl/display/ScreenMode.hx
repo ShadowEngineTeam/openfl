@@ -16,7 +16,7 @@ class ScreenMode
 	/**
 		The screen refresh rate of the ScreenMode in hertz.
 	**/
-	public var refreshRate(get, null):Int;
+	public var refreshRate(get, null):Float;
 
 	/**
 		The screen width of the ScreenMode in pixels.
@@ -28,7 +28,7 @@ class ScreenMode
 		return _displayMode.height;
 	}
 
-	@:noCompletion private function get_refreshRate():Int
+	@:noCompletion private function get_refreshRate():Float
 	{
 		return _displayMode.refreshRate;
 	}
