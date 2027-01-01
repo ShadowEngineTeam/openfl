@@ -32,6 +32,11 @@ class Font extends LimeFont
 	**/
 	public var fontType:FontType;
 
+	/**
+		The fonts that letters come from when the font of the text doesn't have them, the first one that does.
+	**/
+	public static var fallbackFonts:Array<Font> = [];
+
 	@:noCompletion private static var __fontByName:Map<String, Font> = new Map();
 	@:noCompletion private static var __registeredFonts:Array<Font> = new Array();
 

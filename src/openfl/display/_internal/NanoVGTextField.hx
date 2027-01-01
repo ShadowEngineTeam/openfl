@@ -9,6 +9,7 @@ import openfl.geom.Matrix;
 import openfl.geom.Rectangle;
 import openfl.text.Font;
 import openfl.text.TextField;
+import openfl.text._internal.GlyphPosition;
 import openfl.text._internal.TextEngine;
 
 @:access(openfl.display.DisplayObjectRenderer)
@@ -21,6 +22,49 @@ import openfl.text._internal.TextEngine;
 class NanoVGTextField
 {
 	private static var glyphData:Float32Array = new Float32Array(3 * 64);
+
+	/**
+		Draws the glyphs from start to end, each with the font it is from. x and y are where the first of all positions is.
+	**/
+	private static function drawGlyphs(canvas:NanoVGCanvas, positions:Array<GlyphPosition>, start:Int, end:Int, font:Font, size:Int, aliased:Bool,
+			color:Int, x:Float, y:Float):Void
+	{
+		if (glyphData.length < positions.length * 3)
+		{
+			glyphData = new Float32Array(positions.length * 6);
+		}
+
+		var count = 0;
+		var currentFont = font;
+
+		for (i in 0...(end < positions.length ? end : positions.length))
+		{
+			var position = positions[i];
+			if (position == null) continue;
+
+			if (i >= start && position.glyph != 0)
+			{
+				var glyphFont:Font = position.font != null ? position.font : font;
+
+				if (glyphFont != currentFont)
+				{
+					canvas.glyphs(currentFont, size, aliased, color, glyphData, count);
+					currentFont = glyphFont;
+					count = 0;
+				}
+
+				glyphData[count * 3] = position.glyph;
+				glyphData[count * 3 + 1] = x + position.offset.x;
+				glyphData[count * 3 + 2] = y - position.offset.y;
+				count++;
+			}
+
+			x += position.advance.x;
+			y -= position.advance.y;
+		}
+
+		canvas.glyphs(currentFont, size, aliased, color, glyphData, count);
+	}
 
 	public static function render(textField:TextField, renderer:Context3DRenderer):Void
 	{
@@ -208,27 +252,10 @@ class NanoVGTextField
 				{
 					size = Std.int(group.format.size);
 
-					var count = 0;
 					var x:Float = group.offsetX + scrollX - bounds.x;
 					var y:Float = group.offsetY + group.ascent + scrollY - bounds.y;
 
-					if (glyphData.length < group.positions.length * 3)
-					{
-						glyphData = new Float32Array(group.positions.length * 6);
-					}
-
-					for (position in group.positions)
-					{
-						if (position == null || position.glyph == 0) continue;
-						glyphData[count * 3] = position.glyph;
-						glyphData[count * 3 + 1] = x + position.offset.x;
-						glyphData[count * 3 + 2] = y - position.offset.y;
-						count++;
-						x += position.advance.x;
-						y -= position.advance.y;
-					}
-
-					canvas.glyphs(font, size, aliased, color, glyphData, count);
+					drawGlyphs(canvas, group.positions, 0, group.positions.length, font, size, aliased, color, x, y);
 
 					if (textField.__caretIndex > -1 && textEngine.selectable)
 					{
@@ -300,16 +327,8 @@ class NanoVGTextField
 
 								selectionStart -= group.startIndex;
 								selectionEnd -= group.startIndex;
-								if (selectionEnd > count)
-								{
-									selectionEnd = count;
-								}
 
-								if (selectionEnd > selectionStart)
-								{
-									canvas.glyphs(font, size, aliased, 0xFFFFFF, glyphData.subarray(selectionStart * 3, selectionEnd * 3),
-										selectionEnd - selectionStart);
-								}
+								drawGlyphs(canvas, group.positions, selectionStart, selectionEnd, font, size, aliased, 0xFFFFFF, x, y);
 							}
 						}
 					}

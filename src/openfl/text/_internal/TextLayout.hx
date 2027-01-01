@@ -166,13 +166,52 @@ class TextLayout
 						positions.push(new GlyphPosition(0, new Vector2(0, 0), new Vector2(0, 0)));
 					}
 
-					positions.push(new GlyphPosition(info.codepoint, new Vector2(position.xAdvance / 64 + letterSpacing, position.yAdvance / 64),
+					// A font without an accented letter may give the letter and the accent, which is one glyph too many
+					var split = info.cluster == lastCluster;
+					var glyph = info.codepoint == 0 || split ? __getFallbackGlyph(text.charAt(info.cluster)) : null;
+
+					if (glyph != null && split) positions.pop();
+
+					positions.push(glyph != null ? glyph : new GlyphPosition(info.codepoint,
+						new Vector2(position.xAdvance / 64 + letterSpacing, position.yAdvance / 64),
 						new Vector2(position.xOffset / 64, position.yOffset / 64)));
 					lastCluster = info.cluster;
 				}
 			}
 		}
 		#end
+	}
+
+	@:noCompletion private function __getFallbackGlyph(character:String):GlyphPosition
+	{
+		#if (lime_cffi && !macro)
+		for (fallback in openfl.text.Font.fallbackFonts)
+		{
+			if (fallback == null || fallback.src == null || fallback == font || fallback.getGlyph(character) == 0) continue;
+
+			fallback.setSize(size);
+
+			var hbFont = new HBFTFont(fallback);
+			if (autoHint) hbFont.loadFlags = FT_LOAD_TARGET_LIGHT;
+
+			var buffer = new HBBuffer();
+			buffer.direction = direction.toHBDirection();
+			buffer.script = script.toHBScript();
+			buffer.language = new HBLanguage(language);
+			buffer.addString(character, 0, -1);
+
+			HB.shape(hbFont, buffer);
+
+			var info = buffer.getGlyphInfo()[0];
+			var position = buffer.getGlyphPositions()[0];
+			var glyph = new GlyphPosition(info.codepoint, new Vector2(position.xAdvance / 64 + letterSpacing, position.yAdvance / 64),
+				new Vector2(position.xOffset / 64, position.yOffset / 64));
+			glyph.font = fallback;
+			return glyph;
+		}
+		#end
+
+		return null;
 	}
 
 	// Get & Set Methods
