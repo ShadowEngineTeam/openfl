@@ -1340,8 +1340,8 @@ class Stage extends DisplayObjectContainer implements IModule
 		if (stack.length > 0)
 		{
 			var keyLocation = Keyboard.__getKeyLocation(keyCode);
+			var charCode = Keyboard.__getCharCode(keyCode, modifier);
 			var keyCode = Keyboard.__convertKeyCode(keyCode);
-			var charCode = Keyboard.__getCharCode(keyCode, modifier.shiftKey, modifier.capsLock);
 
 			if (type == KeyboardEvent.KEY_UP && (keyCode == Keyboard.SPACE || keyCode == Keyboard.ENTER) && (__focus is Sprite))
 			{

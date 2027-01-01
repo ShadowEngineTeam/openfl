@@ -1,6 +1,7 @@
 package openfl.ui;
 
 import lime.ui.KeyCode;
+import lime.ui.KeyModifier;
 
 /**
 	The Keyboard class is used to build an interface that can be controlled by
@@ -571,17 +572,9 @@ import lime.ui.KeyCode;
 			case KeyCode.RETURN: Keyboard.ENTER;
 			case KeyCode.ESCAPE: Keyboard.ESCAPE;
 			case KeyCode.SPACE: Keyboard.SPACE;
-			case KeyCode.EXCLAMATION: Keyboard.NUMBER_1;
 			case KeyCode.QUOTE: Keyboard.QUOTE;
-			case KeyCode.HASH: Keyboard.NUMBER_3;
-			case KeyCode.DOLLAR: Keyboard.NUMBER_4;
-			case KeyCode.PERCENT: Keyboard.NUMBER_5;
-			case KeyCode.AMPERSAND: Keyboard.NUMBER_7;
 			case KeyCode.SINGLE_QUOTE: Keyboard.QUOTE;
-			case KeyCode.LEFT_PARENTHESIS: Keyboard.NUMBER_9;
-			case KeyCode.RIGHT_PARENTHESIS: Keyboard.NUMBER_0;
-			case KeyCode.ASTERISK: Keyboard.NUMBER_8;
-			// case KeyCode.PLUS: 0x2B;
+			case KeyCode.PLUS: Keyboard.EQUAL;
 			case KeyCode.COMMA: Keyboard.COMMA;
 			case KeyCode.MINUS: Keyboard.MINUS;
 			case KeyCode.PERIOD: Keyboard.PERIOD;
@@ -596,18 +589,11 @@ import lime.ui.KeyCode;
 			case KeyCode.NUMBER_7: Keyboard.NUMBER_7;
 			case KeyCode.NUMBER_8: Keyboard.NUMBER_8;
 			case KeyCode.NUMBER_9: Keyboard.NUMBER_9;
-			case KeyCode.COLON: Keyboard.SEMICOLON;
 			case KeyCode.SEMICOLON: Keyboard.SEMICOLON;
-			case KeyCode.LESS_THAN: 60;
 			case KeyCode.EQUALS: Keyboard.EQUAL;
-			case KeyCode.GREATER_THAN: Keyboard.PERIOD;
-			case KeyCode.QUESTION: Keyboard.SLASH;
-			case KeyCode.AT: Keyboard.NUMBER_2;
 			case KeyCode.LEFT_BRACKET: Keyboard.LEFTBRACKET;
 			case KeyCode.BACKSLASH: Keyboard.BACKSLASH;
 			case KeyCode.RIGHT_BRACKET: Keyboard.RIGHTBRACKET;
-			case KeyCode.CARET: Keyboard.NUMBER_6;
-			case KeyCode.UNDERSCORE: Keyboard.MINUS;
 			case KeyCode.GRAVE: Keyboard.BACKQUOTE;
 			case KeyCode.A: Keyboard.A;
 			case KeyCode.B: Keyboard.B;
@@ -775,7 +761,7 @@ import lime.ui.KeyCode;
 			case KeyCode.RIGHT_SHIFT: Keyboard.SHIFT;
 			case KeyCode.RIGHT_ALT: Keyboard.ALTERNATE;
 			case KeyCode.RIGHT_META: Keyboard.COMMAND;
-			// case KeyCode.MODE: 0x40000101;
+			case KeyCode.MODE: Keyboard.ALTERNATE;
 			// case KeyCode.AUDIO_NEXT: 0x40000102;
 			// case KeyCode.AUDIO_PREVIOUS: 0x40000103;
 			// case KeyCode.AUDIO_STOP: 0x40000104;
@@ -801,147 +787,34 @@ import lime.ui.KeyCode;
 			// case KeyCode.BACKLIGHT_UP: 0x40000118;
 			// case KeyCode.EJECT: 0x40000119;
 			// case KeyCode.SLEEP: 0x4000011A;
-			default: cast key;
+			// Flash has no codes for the keys that only other layouts have, and their characters are the codes of other keys
+			default: (key : Int) > 0x20 && (key : Int) <= 0xFFFF ? 0x10000 + (key : Int) : key;
 		}
 	}
 
-	@:noCompletion private static function __getCharCode(key:Int, shift:Bool = false, capsLock:Bool = false):Int
+	@:noCompletion private static function __getCharCode(key:KeyCode, modifier:KeyModifier):Int
 	{
-		var effectiveShift = shift;
-
-		if (key >= Keyboard.A && key <= Keyboard.Z)
+		// The same in every keyboard layout
+		return switch (key)
 		{
-			effectiveShift = shift != capsLock; // XOR only for letters
+			case KeyCode.NUMPAD_0: "0".code;
+			case KeyCode.NUMPAD_1: "1".code;
+			case KeyCode.NUMPAD_2: "2".code;
+			case KeyCode.NUMPAD_3: "3".code;
+			case KeyCode.NUMPAD_4: "4".code;
+			case KeyCode.NUMPAD_5: "5".code;
+			case KeyCode.NUMPAD_6: "6".code;
+			case KeyCode.NUMPAD_7: "7".code;
+			case KeyCode.NUMPAD_8: "8".code;
+			case KeyCode.NUMPAD_9: "9".code;
+			case KeyCode.NUMPAD_MULTIPLY: "*".code;
+			case KeyCode.NUMPAD_PLUS: "+".code;
+			case KeyCode.NUMPAD_MINUS: "-".code;
+			case KeyCode.NUMPAD_PERIOD, KeyCode.NUMPAD_DECIMAL: ".".code;
+			case KeyCode.NUMPAD_DIVIDE: "/".code;
+			case KeyCode.NUMPAD_ENTER: 13;
+			default: KeyCode.toCharCode(key, modifier);
 		}
-
-		if (!effectiveShift)
-		{
-			switch (key)
-			{
-				case Keyboard.BACKSPACE:
-					return 8;
-				case Keyboard.TAB:
-					return 9;
-				case Keyboard.ENTER:
-					return 13;
-				case Keyboard.ESCAPE:
-					return 27;
-				case Keyboard.SPACE:
-					return 32;
-				case Keyboard.SEMICOLON:
-					return 59;
-				case Keyboard.EQUAL:
-					return 61;
-				case Keyboard.COMMA:
-					return 44;
-				case Keyboard.MINUS:
-					return 45;
-				case Keyboard.PERIOD:
-					return 46;
-				case Keyboard.SLASH:
-					return 47;
-				case Keyboard.BACKQUOTE:
-					return 96;
-				case Keyboard.LEFTBRACKET:
-					return 91;
-				case Keyboard.BACKSLASH:
-					return 92;
-				case Keyboard.RIGHTBRACKET:
-					return 93;
-				case Keyboard.QUOTE:
-					return 39;
-			}
-
-			if (key >= Keyboard.NUMBER_0 && key <= Keyboard.NUMBER_9)
-			{
-				return key - Keyboard.NUMBER_0 + 48;
-			}
-
-			if (key >= Keyboard.A && key <= Keyboard.Z)
-			{
-				return key - Keyboard.A + 97;
-			}
-		}
-		else
-		{
-			switch (key)
-			{
-				case Keyboard.NUMBER_0:
-					return 41;
-				case Keyboard.NUMBER_1:
-					return 33;
-				case Keyboard.NUMBER_2:
-					return 64;
-				case Keyboard.NUMBER_3:
-					return 35;
-				case Keyboard.NUMBER_4:
-					return 36;
-				case Keyboard.NUMBER_5:
-					return 37;
-				case Keyboard.NUMBER_6:
-					return 94;
-				case Keyboard.NUMBER_7:
-					return 38;
-				case Keyboard.NUMBER_8:
-					return 42;
-				case Keyboard.NUMBER_9:
-					return 40;
-				case Keyboard.SEMICOLON:
-					return 58;
-				case Keyboard.EQUAL:
-					return 43;
-				case Keyboard.COMMA:
-					return 60;
-				case Keyboard.MINUS:
-					return 95;
-				case Keyboard.PERIOD:
-					return 62;
-				case Keyboard.SLASH:
-					return 63;
-				case Keyboard.BACKQUOTE:
-					return 126;
-				case Keyboard.LEFTBRACKET:
-					return 123;
-				case Keyboard.BACKSLASH:
-					return 124;
-				case Keyboard.RIGHTBRACKET:
-					return 125;
-				case Keyboard.QUOTE:
-					return 34;
-			}
-
-			if (key >= Keyboard.A && key <= Keyboard.Z)
-			{
-				return key - Keyboard.A + 65;
-			}
-		}
-
-		if (key >= Keyboard.NUMPAD_0 && key <= Keyboard.NUMPAD_9)
-		{
-			return key - Keyboard.NUMPAD_0 + 48;
-		}
-
-		switch (key)
-		{
-			case Keyboard.NUMPAD_MULTIPLY:
-				return 42;
-			case Keyboard.NUMPAD_ADD:
-				return 43;
-			case Keyboard.NUMPAD_ENTER:
-				return 44;
-			case Keyboard.NUMPAD_DECIMAL:
-				return 45;
-			case Keyboard.NUMPAD_DIVIDE:
-				return 46;
-			case Keyboard.DELETE:
-				return 127;
-			case Keyboard.ENTER:
-				return 13;
-			case Keyboard.BACKSPACE:
-				return 8;
-		}
-
-		return 0;
 	}
 
 	@:noCompletion private static inline function __getKeyLocation(key:KeyCode):KeyLocation
@@ -949,7 +822,7 @@ import lime.ui.KeyCode;
 		return switch (key)
 		{
 			case KeyCode.LEFT_CTRL, KeyCode.LEFT_SHIFT, KeyCode.LEFT_ALT, KeyCode.LEFT_META: KeyLocation.LEFT;
-			case KeyCode.RIGHT_CTRL, KeyCode.RIGHT_SHIFT, KeyCode.RIGHT_ALT, KeyCode.RIGHT_META: KeyLocation.RIGHT;
+			case KeyCode.RIGHT_CTRL, KeyCode.RIGHT_SHIFT, KeyCode.RIGHT_ALT, KeyCode.RIGHT_META, KeyCode.MODE: KeyLocation.RIGHT;
 			case KeyCode.NUMPAD_DIVIDE, KeyCode.NUMPAD_MULTIPLY, KeyCode.NUMPAD_MINUS, KeyCode.NUMPAD_PLUS, KeyCode.NUMPAD_ENTER, KeyCode.NUMPAD_1,
 				KeyCode.NUMPAD_2, KeyCode.NUMPAD_3, KeyCode.NUMPAD_4, KeyCode.NUMPAD_5, KeyCode.NUMPAD_6, KeyCode.NUMPAD_7, KeyCode.NUMPAD_8,
 				KeyCode.NUMPAD_9, KeyCode.NUMPAD_0, KeyCode.NUMPAD_PERIOD, KeyCode.NUMPAD_DECIMAL:
