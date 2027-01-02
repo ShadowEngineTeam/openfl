@@ -270,6 +270,9 @@ class TextureBase extends EventDispatcher
 		return null;
 	}
 
+	// What the one channel of a BC4 texture stands for: 0 none, or "W" white, "K" black, "G" gray
+	@:noCompletion private var __channel:Int = 0;
+
 	@:noCompletion private function __decodeBlocksToImage(data:ByteArray, offset:Int, size:Int, format:BGFXTextureFormat):Image
 	{
 		if (data == null || __width <= 0 || __height <= 0 || offset + size > data.length) return null;
@@ -277,6 +280,23 @@ class TextureBase extends EventDispatcher
 		var pixels = new UInt8Array(__width * __height * 4);
 		var bytes:haxe.io.Bytes = cast data;
 		if (!__context.bgfx.decodeToRGBA8(new UInt8Array(bytes, offset, size), __width, __height, format, pixels)) return null;
+
+		if (__channel != 0)
+		{
+			for (i in 0...__width * __height)
+			{
+				final p:Int = i * 4;
+				// The decoder puts the channel in one of the color bytes and zeroes the others
+				var v:Int = pixels[p];
+				if (pixels[p + 1] > v) v = pixels[p + 1];
+				if (pixels[p + 2] > v) v = pixels[p + 2];
+				final color:Int = __channel == "K".code ? 0 : v;
+				pixels[p] = color;
+				pixels[p + 1] = color;
+				pixels[p + 2] = color;
+				pixels[p + 3] = __channel == "G".code ? 255 : v;
+			}
+		}
 
 		var image = new Image(new ImageBuffer(pixels, __width, __height, 32, RGBA32));
 		image.transparent = true;

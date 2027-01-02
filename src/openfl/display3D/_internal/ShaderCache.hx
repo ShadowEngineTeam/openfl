@@ -72,7 +72,7 @@ class ShaderCache
 	public static function getKey(bgfx:BGFXRenderContext, vertexSource:String, fragmentSource:String, isVertex:Bool):String
 	{
 		var renderer:Int = bgfx.getCaps().rendererType;
-		return Md5.encode('$renderer|${isVertex ? "v" : "f"}|$vertexSource|$fragmentSource');
+		return Md5.encode('2|$renderer|${isVertex ? "v" : "f"}|$vertexSource|$fragmentSource');
 	}
 
 	/**

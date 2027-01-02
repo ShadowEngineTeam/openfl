@@ -755,7 +755,13 @@ class ShaderCConverter
 
 			final name:Null<String> = rewriteCall(tokens[i].data, countArguments(tokens, i + 1, close));
 
-			if (name != null)
+			// A BC4 bitmap holds one channel: openfl_expand gives its color back
+			if ((name ?? tokens[i].data) == "texture2D" && tokens[i + 2].data == "bitmap")
+			{
+				edits.push({start: tokenStart(tokens[i]), end: tokenEnd(tokens[i]), text: "openfl_expand(texture2D"});
+				edits.push({start: tokenStart(tokens[close]), end: tokenEnd(tokens[close]), text: "))"});
+			}
+			else if (name != null)
 			{
 				final text:String = name;
 				edits.push({start: tokenStart(tokens[i]), end: tokenEnd(tokens[i]), text: text});
@@ -1120,7 +1126,7 @@ class ShaderCConverter
 
 				switch (token.data)
 				{
-					case "texture2D", "texture2DLod", "texture2DBias", "texture2DProj", "texture", "textureCube", "flixel_texture2D":
+					case "texture2D", "texture2DLod", "texture2DBias", "texture2DProj", "texture", "textureCube", "flixel_texture2D", "openfl_expand":
 						return true;
 					case "abs", "sign", "floor", "ceil", "fract", "mod", "min", "max", "clamp", "mix", "step", "smoothstep", "pow", "exp", "log",
 						"exp2", "log2", "sqrt", "inversesqrt", "sin", "cos", "tan", "asin", "acos", "atan", "radians", "degrees", "normalize",
@@ -1685,6 +1691,12 @@ class ShaderCConverter
 			header += '#if BGFX_SHADER_LANGUAGE_HLSL || BGFX_SHADER_LANGUAGE_PSSL || BGFX_SHADER_LANGUAGE_SPIRV || BGFX_SHADER_LANGUAGE_WGSL || BGFX_SHADER_LANGUAGE_METAL\n#define OPENFL_G static\n#else\n#define OPENFL_G\n#endif\n';
 
 		header += constructorHelperDefs();
+
+		// Both uniforms are zero for a texture with its own colors
+		if (source.indexOf("openfl_expand(") != -1)
+			header += 'uniform vec4 openfl_ChannelScale;\nuniform vec4 openfl_ChannelAdd;\n'
+				+ 'vec4 openfl_expand(vec4 c) { return mix(c, c.rrrr * openfl_ChannelScale + openfl_ChannelAdd, '
+				+ 'step(0.5, openfl_ChannelScale.a + openfl_ChannelAdd.a)); }\n';
 
 		return header;
 	}

@@ -1766,6 +1766,7 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 				var sampler = samplers[i];
 				var samplerID = sampler.samplerID;
 				var texture = parent.__state.textures[samplerID];
+				__flushChannel(samplerID, texture);
 				if (texture == null || texture.__textureID == null)
 				{
 					if (__emptyTexture == null)
@@ -1784,6 +1785,28 @@ class BGFXContext3D implements openfl.display3D.IContext3D
 			}
 		}
 	}
+
+	// Set for every draw: bgfx would otherwise keep the values of an earlier one
+	@:noCompletion private function __flushChannel(samplerID:Int, texture:TextureBase):Void
+	{
+		final uniforms = parent.__state.program.__bgfxUniforms;
+		final scale = uniforms.get("openfl_ChannelScale");
+		final add = uniforms.get("openfl_ChannelAdd");
+		final bitmap = uniforms.get("bitmap");
+		if (scale == null || add == null || bitmap == null || bitmap.samplerID != samplerID) return;
+
+		final channel:Int = texture == null ? 0 : texture.__channel;
+		final color:Float = channel == "W".code || channel == "G".code ? 1 : 0;
+		final alpha:Float = channel == "W".code || channel == "K".code ? 1 : 0;
+		__channelScale[0] = __channelScale[1] = __channelScale[2] = color;
+		__channelScale[3] = alpha;
+		__channelAdd[3] = channel == "G".code ? 1 : 0;
+		bgfx.setUniform(scale.uniform, __channelScale);
+		bgfx.setUniform(add.uniform, __channelAdd);
+	}
+
+	@:noCompletion private var __channelScale:Float32Array = new Float32Array(4);
+	@:noCompletion private var __channelAdd:Float32Array = new Float32Array(4);
 
 	@:noCompletion private function __flushViewport():Void
 	{

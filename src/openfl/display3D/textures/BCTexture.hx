@@ -49,6 +49,10 @@ import openfl.display3D.Context3D;
 
 		__detectBCFormat(data);
 
+		// The converter marks a single channel texture in the DDS header's reserved words
+		data.position = 32;
+		if (__bcFormat == "BC4" && data.readUTFBytes(3) == "SWZ") __channel = data.readUnsignedByte();
+
 		var bgfxFormat:BGFXTextureFormat = __getBGFXFormat();
 		#if !emscripten
 		var bgfx = __context.bgfx;
